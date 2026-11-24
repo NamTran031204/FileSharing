@@ -111,7 +111,23 @@
     "approve": "Approve",
     "requestChanges": "Request Changes",
     "compare": "Compare",
+    "closeCompare": "Close compare",
+    "compareNeedTwoVersions": "At least 2 versions are needed to compare",
     "download": "Download"
+  },
+  "compareControls": {
+    "modeSwipe": "Swipe slider",
+    "modeSide": "Side by side",
+    "versionA": "Version A",
+    "versionB": "Version B",
+    "swap": "Swap A and B",
+    "tagA": "A",
+    "tagB": "B",
+    "processing": "Processing",
+    "processingHint": "This version is not processed yet, no preview available",
+    "retry": "Retry",
+    "dividerLabel": "Compare divider",
+    "hint": "Scroll to zoom, drag to pan, Esc to exit"
   },
   "commentThread": {
     "open": "OPEN",

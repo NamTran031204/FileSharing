@@ -24,6 +24,12 @@ export interface MediaReviewLayoutProps {
   onVersionChange?: () => void;
   /** Opens the A/B compare modal (image-specific). Undefined disables the Compare button. */
   onCompare?: () => void;
+  /** Dang so sanh: nut so sanh doi label/mau do. */
+  compareActive?: boolean;
+  /** Khoi dieu khien so sanh hien duoi nut so sanh trong sidebar. */
+  compareControls?: ReactNode;
+  /** Ly do nut so sanh bi vo hieu (tooltip). */
+  compareDisabledReason?: string;
   /** Tai ban goc; nut chi hien khi co ham nay va myAccess co DOWNLOAD. */
   onDownload?: () => void;
   /** imageData for the AssetInfoSection dimensions fallback */
@@ -42,6 +48,9 @@ const MediaReviewLayout = observer(({
   versionParam,
   onVersionChange,
   onCompare,
+  compareActive,
+  compareControls,
+  compareDisabledReason,
   onDownload,
   imageData,
   topBarRight,
@@ -194,6 +203,9 @@ const MediaReviewLayout = observer(({
           onApprove={() => reviewStore.approveReview()}
           onRequestChanges={() => reviewStore.requestChanges()}
           onCompare={onCompare}
+          compareActive={compareActive}
+          compareControls={compareControls}
+          compareDisabledReason={compareDisabledReason}
           onDownload={reviewStore.can(Action.DOWNLOAD) ? onDownload : undefined}
         />
       </div>

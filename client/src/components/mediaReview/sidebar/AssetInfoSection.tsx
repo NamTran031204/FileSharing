@@ -7,6 +7,7 @@ import {
   IconClock,
   IconDiff,
   IconDownload,
+  IconX,
 } from '../../imageReview/icons/ReviewIcons';
 import i18n from '../../../i18n';
 
@@ -38,6 +39,12 @@ export interface AssetInfoSectionProps {
   onApprove: () => void;
   onRequestChanges: () => void;
   onCompare?: () => void;
+  // dang so sanh: nut doi label thanh "Dong so sanh" va to mau do
+  compareActive?: boolean;
+  // khoi dieu khien hien ngay duoi nut so sanh
+  compareControls?: React.ReactNode;
+  // ly do nut so sanh bi vo hieu, hien o tooltip
+  compareDisabledReason?: string;
   // undefined thi an nut tai (thieu DOWNLOAD)
   onDownload?: () => void;
 }
@@ -73,6 +80,9 @@ export function AssetInfoSection({
   onApprove,
   onRequestChanges,
   onCompare,
+  compareActive,
+  compareControls,
+  compareDisabledReason,
   onDownload,
 }: AssetInfoSectionProps) {
   const loading = isVersionMetadataLoading;
@@ -185,10 +195,16 @@ export function AssetInfoSection({
           <button
             onClick={onCompare}
             disabled={!onCompare}
-            className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] py-1.5 text-xs font-bold text-[var(--color-foreground)] transition-all hover:bg-[var(--color-background)] disabled:cursor-not-allowed disabled:opacity-40"
+            title={!onCompare ? compareDisabledReason : undefined}
+            aria-expanded={compareActive ?? false}
+            className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border py-1.5 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+              compareActive
+                ? 'border-[var(--color-destructive)] bg-[var(--color-destructive)]/10 text-[var(--color-destructive)] hover:bg-[var(--color-destructive)]/20'
+                : 'border-[var(--color-border)] text-[var(--color-foreground)] hover:bg-[var(--color-background)]'
+            }`}
           >
-            <IconDiff />
-            <span>{i18n.t('review:assetInfoSection.compare')}</span>
+            {compareActive ? <IconX /> : <IconDiff />}
+            <span>{i18n.t(compareActive ? 'review:assetInfoSection.closeCompare' : 'review:assetInfoSection.compare')}</span>
           </button>
           {onDownload && (
             <button
@@ -200,6 +216,7 @@ export function AssetInfoSection({
             </button>
           )}
         </div>
+        {compareActive && compareControls}
       </div>
     </div>
   );

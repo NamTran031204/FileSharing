@@ -4,6 +4,7 @@ import type { AnnotationsEntity } from '../api/api/index.defs';
 import { buildShapeInfoList, type KonvaShapeData } from '../utils/coordinateTransform';
 import { ReviewCoreStore } from './review/ReviewCoreStore';
 import { ImagePlayerStore } from './review/ImagePlayerStore';
+import { ImageCompareStore } from './review/ImageCompareStore';
 import type { AnnotationWithShapes } from './review/ImagePlayerStore';
 
 // Re-export types consumed by the page so it doesn't need to change imports
@@ -18,10 +19,12 @@ export type { AnnotationWithShapes } from './review/ImagePlayerStore';
 class ImageReviewStore {
   readonly core: ReviewCoreStore;
   readonly player: ImagePlayerStore;
+  readonly compare: ImageCompareStore;
 
   constructor() {
     this.core = new ReviewCoreStore(MediaType.IMAGE);
     this.player = new ImagePlayerStore();
+    this.compare = new ImageCompareStore();
     makeObservable(this, {
       allKonvaShapes: computed,
       annotations: computed,
@@ -90,6 +93,7 @@ class ImageReviewStore {
   destroy(): void {
     this.core.destroy();
     this.player.reset();
+    this.compare.reset();
   }
 
   // ─── Proxy actions — delegate to sub-stores ────────────────────────────────

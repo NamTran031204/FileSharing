@@ -59,6 +59,9 @@ export interface ReviewSidebarProps {
   onApprove: () => void;
   onRequestChanges: () => void;
   onCompare?: () => void;
+  compareActive?: boolean;
+  compareControls?: React.ReactNode;
+  compareDisabledReason?: string;
   onDownload?: () => void;
 }
 
@@ -111,6 +114,9 @@ export function ReviewSidebar({
   onApprove,
   onRequestChanges,
   onCompare,
+  compareActive,
+  compareControls,
+  compareDisabledReason,
   onDownload,
 }: ReviewSidebarProps) {
   return (
@@ -201,6 +207,9 @@ export function ReviewSidebar({
                 onApprove={onApprove}
                 onRequestChanges={onRequestChanges}
                 onCompare={onCompare}
+                compareActive={compareActive}
+                compareControls={compareControls}
+                compareDisabledReason={compareDisabledReason}
                 onDownload={onDownload}
               />
             )}

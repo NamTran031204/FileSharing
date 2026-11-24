@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -35,8 +36,13 @@ public class ImageDataController {
     private String imagePreviewBucket;
 
     @GetMapping("/asset/{assetId}/image-data")
-    public CommonResponse<ImageViewDataDto> getImageData(@PathVariable("assetId") String assetId) {
-        MetadataEntity version = assetService.getLatestVersion(assetId);
+    public CommonResponse<ImageViewDataDto> getImageData(
+            @PathVariable("assetId") String assetId,
+            @RequestParam(value = "versionNumber", required = false) Integer versionNumber) {
+        // thieu versionNumber thi giu hanh vi cu (ban moi nhat); co thi lay dung ban do (da kiem quyen VIEW)
+        MetadataEntity version = versionNumber == null
+                ? assetService.getLatestVersion(assetId)
+                : assetService.getVersion(assetId, versionNumber);
 
         ImageViewDataDto.ImageViewDataDtoBuilder builder = ImageViewDataDto.builder()
                 .assetId(assetId)

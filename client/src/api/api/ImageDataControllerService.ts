@@ -49,6 +49,8 @@ export class ImageDataControllerService {
     params: {
       /**  */
       assetId: string;
+      /**  */
+      versionNumber?: number;
     } = {} as any,
     options: IRequestOptions = {}
   ): Promise<CommonResponseImageViewDataDto> {
@@ -57,6 +59,7 @@ export class ImageDataControllerService {
       url = url.replace('{assetId}', params['assetId'] + '');
 
       const configs: IRequestConfig = getConfigs('get', 'application/json', url, options);
+      configs.params = { versionNumber: params['versionNumber'] };
 
       axios(configs, resolve, reject);
     });

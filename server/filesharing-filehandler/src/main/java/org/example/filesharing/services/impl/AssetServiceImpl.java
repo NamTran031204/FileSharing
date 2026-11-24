@@ -92,7 +92,7 @@ public class AssetServiceImpl extends BaseAuditService<AssetEntity> implements A
             asset = assetRepo.findByAssetNameAndFolderIdAndProjectIdAndIsActiveTrue(fileName, folderId, projectId);
         } else {
             Query query = new Query();
-            query.addCriteria(Criteria.where("fileName").is(fileName));
+            query.addCriteria(Criteria.where("assetName").is(fileName));
             query.addCriteria(Criteria.where("projectId").is(projectId));
             query.addCriteria(Criteria.where("isActive").is(true));
             query.addCriteria(Criteria.where("folderId").is(null));

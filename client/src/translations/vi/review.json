@@ -111,7 +111,23 @@
     "approve": "Duyệt",
     "requestChanges": "Yêu cầu chỉnh sửa",
     "compare": "So sánh",
+    "closeCompare": "Đóng so sánh",
+    "compareNeedTwoVersions": "Cần ít nhất 2 phiên bản để so sánh",
     "download": "Tải xuống"
+  },
+  "compareControls": {
+    "modeSwipe": "Kéo thanh chia",
+    "modeSide": "Song song",
+    "versionA": "Phiên bản A",
+    "versionB": "Phiên bản B",
+    "swap": "Đảo A và B",
+    "tagA": "A",
+    "tagB": "B",
+    "processing": "Đang xử lý",
+    "processingHint": "Phiên bản này chưa xử lý xong, chưa có ảnh xem trước",
+    "retry": "Thử lại",
+    "dividerLabel": "Thanh chia so sánh",
+    "hint": "Cuộn để phóng to, kéo để di chuyển, Esc để thoát"
   },
   "commentThread": {
     "open": "ĐANG MỞ",

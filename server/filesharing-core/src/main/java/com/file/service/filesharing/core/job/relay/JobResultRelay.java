@@ -35,7 +35,7 @@ public class JobResultRelay {
     }
 
     @Scheduled(fixedDelayString = "${outbox-relay.interval:1s}")
-    public void publishPending() {
+    public void publishPending() {  
         for (int i = 0; i < BATCH; i++) {
             ProcessingJobEntity job;
             try {

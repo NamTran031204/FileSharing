@@ -7,6 +7,8 @@ import type { MarkupMode, ShapeTool } from '../hooks/useKonvaCanvas';
 import { useStore } from '../store';
 import type { StrokeColor } from '../components/imageReview/constants';
 import { ImagePlayer } from '../components/imageReview/ImagePlayer';
+import { ImageCompareView } from '../components/imageReview/ImageCompareView';
+import { CompareControls } from '../components/imageReview/CompareControls';
 import { CommentPopupOverlay } from '../components/imageReview/CommentPopupOverlay';
 import { ImageMediaAdapter } from '../components/imageReview/ImageMediaAdapter';
 import MediaReviewLayout from '../components/mediaReview/MediaReviewLayout';
@@ -39,8 +41,6 @@ const ImageReviewPage = observer(() => {
   const [activeMode, setActiveMode] = useState<MarkupMode>('select');
   const [activeShape, setActiveShape] = useState<ShapeTool>('rectangle');
   const [activeColor, setActiveColor] = useState<StrokeColor>('#f43f5e');
-  const [showCompareModal, setShowCompareModal] = useState(false);
-  const [compareSliderPos, setCompareSliderPos] = useState(50);
 
   const [commentPopup, setCommentPopup] = useState<{ x: number; y: number } | null>(null);
   const [commentText, setCommentText] = useState('');
@@ -56,8 +56,8 @@ const ImageReviewPage = observer(() => {
   useEffect(() => {
     if (!assetId) return;
     store.player.fetchImageData(assetId);
-    return () => store.player.reset();
-  }, [assetId, store.player]);
+    return () => { store.player.reset(); store.compare.reset(); };
+  }, [assetId, store.player, store.compare]);
 
   useEffect(() => {
     if (!bgImage || !store.imageData?.dimensions?.width || !store.imageData?.dimensions?.height) return;
@@ -204,7 +204,8 @@ const ImageReviewPage = observer(() => {
     : 'crosshair';
 
   const sortedVersions = [...store.versions].sort((a, b) => (a.versionNumber ?? 0) - (b.versionNumber ?? 0));
-  const currentVersionIdx = sortedVersions.findIndex(v => v.versionNumber === store.currentVersionNumber);
+  const versionNumbers = sortedVersions.map(v => v.versionNumber).filter((n): n is number => n != null);
+  const canCompare = versionNumbers.length >= 2;
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
@@ -214,49 +215,56 @@ const ImageReviewPage = observer(() => {
         assetId={assetId}
         versionParam={versionParam}
         onVersionChange={() => { setDrawnShapes([]); setSelectedShapeId(null); }}
-        onCompare={() => setShowCompareModal(true)}
+        onCompare={canCompare || store.compare.isActive ? () => store.compare.toggle(assetId, store.currentVersionNumber, versionNumbers) : undefined}
+        compareActive={store.compare.isActive}
+        compareControls={<CompareControls store={store.compare} versionNumbers={versionNumbers} />}
+        compareDisabledReason={i18n.t('review:assetInfoSection.compareNeedTwoVersions')}
         onDownload={handleDownload}
         imageData={store.imageData}
         topBarRight={<span>{zoomPercent}%</span>}
       >
-        <ImagePlayer
-          bgImage={bgImage}
-          isImageLoading={store.isImageLoading}
-          isInitialLoading={store.isInitialLoading}
-          allKonvaShapes={store.allKonvaShapes}
-          showAnnotations={store.showAnnotations}
-          highlightedAnnotationId={store.highlightedAnnotationId}
-          activeTool={activeTool}
-          activeColor={activeColor}
-          viewportCursor={viewportCursor}
-          viewportDivRef={viewportDivRef}
-          canvas={{
-            containerRef,
-            containerWidth,
-            containerHeight,
-            stageRef,
-            transformerRef,
-            shapeRefs,
-            stageScale,
-            stagePosition,
-            selectedTool,
-            drawnShapes,
-            isDrawing,
-            startPoint,
-            currentPoint,
-            zoomPercent,
-            handlers: { handleStageMouseDown, handleStageMouseMove, handleStageWheel, handleStageDragEnd, handleZoomIn, handleZoomOut, handleDragEnd, handleTransformEnd },
-            helpers: { getCircleProps, getRectProps },
-          }}
-          canComment={store.core.can(Action.COMMENT)}
-          onHighlightAnnotation={id => store.setHighlightedAnnotation(id)}
-          onToolClick={handleToolClick}
-          onColorChange={c => setActiveColor(c)}
-          onZoomFit={handleZoomFit}
-          onZoom100={handleZoom100}
-          onToggleAnnotations={() => store.toggleAnnotationVisibility()}
-          setSelectedShapeId={setSelectedShapeId}
-        />
+        {store.compare.isActive ? (
+          <ImageCompareView store={store.compare} />
+        ) : (
+          <ImagePlayer
+            bgImage={bgImage}
+            isImageLoading={store.isImageLoading}
+            isInitialLoading={store.isInitialLoading}
+            allKonvaShapes={store.allKonvaShapes}
+            showAnnotations={store.showAnnotations}
+            highlightedAnnotationId={store.highlightedAnnotationId}
+            activeTool={activeTool}
+            activeColor={activeColor}
+            viewportCursor={viewportCursor}
+            viewportDivRef={viewportDivRef}
+            canvas={{
+              containerRef,
+              containerWidth,
+              containerHeight,
+              stageRef,
+              transformerRef,
+              shapeRefs,
+              stageScale,
+              stagePosition,
+              selectedTool,
+              drawnShapes,
+              isDrawing,
+              startPoint,
+              currentPoint,
+              zoomPercent,
+              handlers: { handleStageMouseDown, handleStageMouseMove, handleStageWheel, handleStageDragEnd, handleZoomIn, handleZoomOut, handleDragEnd, handleTransformEnd },
+              helpers: { getCircleProps, getRectProps },
+            }}
+            canComment={store.core.can(Action.COMMENT)}
+            onHighlightAnnotation={id => store.setHighlightedAnnotation(id)}
+            onToolClick={handleToolClick}
+            onColorChange={c => setActiveColor(c)}
+            onZoomFit={handleZoomFit}
+            onZoom100={handleZoom100}
+            onToggleAnnotations={() => store.toggleAnnotationVisibility()}
+            setSelectedShapeId={setSelectedShapeId}
+          />
+        )}
 
         {commentPopup && (
           <CommentPopupOverlay
@@ -271,64 +279,6 @@ const ImageReviewPage = observer(() => {
           />
         )}
       </MediaReviewLayout>
-
-      {/* A/B Compare Modal */}
-      {showCompareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 p-8 backdrop-blur-md">
-          <div className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 p-4 text-white">
-              <div>
-                <h3 className="text-sm font-black uppercase tracking-wider">{i18n.t('review:imageReviewPage.visualABComparison')}</h3>
-                <p className="text-xs text-zinc-400">{i18n.t('review:imageReviewPage.dragTheSliderToCompare')}</p>
-              </div>
-              <button
-                onClick={() => setShowCompareModal(false)}
-                className="cursor-pointer rounded-xl bg-zinc-800 px-3.5 py-1.5 text-xs font-bold text-zinc-400 transition-all hover:bg-zinc-700 hover:text-white"
-              >
-                {i18n.t('review:imageReviewPage.close')}
-              </button>
-            </div>
-            <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-zinc-950 select-none">
-              <img
-                src={store.imageData?.previewUrl ?? ''}
-                alt={i18n.t('review:imageReviewPage.versionA')}
-                className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-                draggable={false}
-              />
-              <div className="absolute right-4 top-4 z-10 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 text-[10px] font-black text-[hsl(246,72%,78%)]">
-                {i18n.t('review:imageReviewPage.vCurrent', {currentVersionNumber: store.currentVersionNumber})}
-              </div>
-              <div className="absolute inset-0 overflow-hidden" style={{ width: `${compareSliderPos}%` }}>
-                <img
-                  src={sortedVersions[currentVersionIdx - 1] ? store.imageData?.previewUrl ?? '' : store.imageData?.previewUrl ?? ''}
-                  alt={i18n.t('review:imageReviewPage.versionB')}
-                  className="pointer-events-none h-full object-contain"
-                  style={{ width: `${(100 / compareSliderPos) * 100}%`, maxWidth: 'none' }}
-                  draggable={false}
-                />
-                <div className="absolute left-4 top-4 z-10 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1 text-[10px] font-black text-amber-400">
-                  v{sortedVersions[currentVersionIdx - 1]?.versionNumber ?? store.currentVersionNumber} (PREV)
-                </div>
-              </div>
-              <div
-                className="absolute bottom-0 top-0 z-20 flex w-0.5 cursor-ew-resize items-center justify-center bg-white"
-                style={{ left: `${compareSliderPos}%` }}
-              >
-                <div className="-translate-x-1/2 flex h-8 w-8 cursor-ew-resize items-center justify-center rounded-full border border-zinc-200 bg-white text-xs font-bold text-slate-800 shadow-2xl">↔</div>
-              </div>
-              <input
-                type="range" min="0" max="100"
-                value={compareSliderPos}
-                onChange={e => setCompareSliderPos(Number(e.target.value))}
-                className="absolute inset-0 z-30 h-full w-full cursor-ew-resize opacity-0"
-              />
-            </div>
-            <div className="border-t border-zinc-800 bg-zinc-950 p-3 text-center text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-              {i18n.t('review:imageReviewPage.dragTheSliderLineLeft')}
-            </div>
-          </div>
-        </div>
-      )}
 
       <DownloadProgress
         isVisible={showDownloadProgress}
