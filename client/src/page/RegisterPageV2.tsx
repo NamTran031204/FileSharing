@@ -8,6 +8,7 @@ import { ApiError } from '../api/baseApi.ts';
 import logo from '../assets/logo/logo2k.png';
 import uiUtils from '../utils/uiUtils.tsx';
 import i18n from '../i18n';
+import { useStore } from '../store';
 
 interface RegisterFormValues {
   email: string;
@@ -18,6 +19,7 @@ interface RegisterFormValues {
 
 const RegisterPageV2 = () => {
   const { token } = theme.useToken();
+  const { sessionStore } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,6 +48,7 @@ const RegisterPageV2 = () => {
     setIsSubmitting(true);
     try {
       await authApiResource.registerWithGoogle(credentialResponse.credential);
+      await sessionStore.loadCurrentUser();
       navigate(redirectTo, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.code === '5203') {

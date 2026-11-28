@@ -1,20 +1,31 @@
 package org.example.filesharing.filters;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.file.service.filesharing.core.exceptions.ErrorCode;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.example.filesharing.configurations.AuthCookies;
+import org.example.filesharing.entities.models.UserAccessTokenEntity;
 import org.example.filesharing.entities.models.UserEntity;
+import org.example.filesharing.enums.AccessTokenStatus;
+import org.example.filesharing.repositories.UserAccessTokenRepo;
 import org.example.filesharing.services.AdminPermissionResolver;
 import org.example.filesharing.services.JwtService;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.example.filesharing.utils.SecurityResponseWriter;
+import org.springframework.dao.DataAccessException;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -24,15 +35,28 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final AdminPermissionResolver adminPermissionResolver;
+    private final UserAccessTokenRepo userAccessTokenRepo;
+    private final AuthCookies authCookies;
+    private final ObjectMapper objectMapper;
+
+    // refresh/logout tu doc cookie hoac Bearer, khong can SecurityContext; bo qua de Mongo loi khong chan logout (D17)
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        if (!"POST".equals(request.getMethod())) return false;
+        String uri = request.getRequestURI();
+        return "/api/auth/logout".equals(uri) || "/api/auth/refresh-token".equals(uri);
+    }
 
     @Override
     protected void doFilterInternal(
@@ -41,66 +65,66 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
 
-        final String authHeader = request.getHeader("Authorization");
-
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        // Bearer truoc, cookie sau
+        String token = bearer(request);
+        if (token == null) token = authCookies.readAccess(request);
+        if (token == null || SecurityContextHolder.getContext().getAuthentication() != null) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // bỏ Bearer -> lấy token
-        final String jwt = authHeader.substring(7);
-
-        // Extract username từ token
-        final String userEmail = jwtService.extractUsername(jwt);
-
-        // Kiểm tra:
-        // 1. userEmail được extract thành công
-        // 2. User chưa được authenticate (SecurityContext rỗng)
-        if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-            // Load user từ database
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
-
-            // Validate token với user details
-            // khoa tai khoan hoac thu hoi phien co hieu luc ngay
-            if (userDetails.isEnabled() && jwtService.isTokenValid(jwt, userDetails)
-                    && !isRevoked(jwt, userDetails)) {
-
-                // Tạo Authentication object
-                // UsernamePasswordAuthenticationToken là implementation của Authentication
-                // authorities = ten role + quyen quan tri hieu luc, doc lai DB moi request (khong cache)
-                Set<GrantedAuthority> authorities = new HashSet<>(userDetails.getAuthorities());
-                if (userDetails instanceof UserEntity u) {
-                    adminPermissionResolver.effective(u).forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
-                }
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        userDetails,                    // Principal (user info)
-                        null,                           // Credentials (null vì đã authenticate qua JWT)
-                        authorities
-                );
-
-                // Thêm request details (IP, session ID, etc.)
-                authToken.setDetails(
-                        new WebAuthenticationDetailsSource().buildDetails(request)
-                );
-
-                // Set Authentication vào SecurityContext
-                // Từ đây, Spring Security biết user đã được authenticate
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+        // token rac/het han/phien thu hoi/user khong ton tai -> di tiep an danh, entry point tra 401
+        try {
+            Claims c = jwtService.parse(token);
+            String jti = c.getId();
+            if (jti == null) {
+                // token cu khong co jti (vd refresh JWT cu)
+                filterChain.doFilter(request, response);
+                return;
             }
+            // tra phien truoc, user sau: phien da thu hoi bi loai ma khong ton lan doc user
+            UserAccessTokenEntity s = userAccessTokenRepo.findByTokenId(jti).orElse(null);
+            if (s == null || s.getStatus() != AccessTokenStatus.ACTIVE) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+            var userDetails = userDetailsService.loadUserByUsername(c.getSubject());
+            if (!(userDetails instanceof UserEntity u) || !u.isEnabled()
+                    || !Objects.equals(u.getUserId(), s.getUserId()) || isRevoked(c.getIssuedAt(), u)) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            // authorities = ten role + quyen quan tri hieu luc, doc lai DB moi request (khong cache)
+            Set<GrantedAuthority> authorities = new HashSet<>(u.getAuthorities());
+            adminPermissionResolver.effective(u).forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
+            UsernamePasswordAuthenticationToken authToken =
+                    new UsernamePasswordAuthenticationToken(u, null, authorities);
+            authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            SecurityContextHolder.getContext().setAuthentication(authToken);
+        } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
+            SecurityContextHolder.clearContext();
+        } catch (DataAccessException e) {
+            // loi ha tang khong phai het phien: 500 de client khong dang xuat (D16)
+            log.error("Tra phien loi: {}", e.getClass().getSimpleName());
+            SecurityContextHolder.clearContext();
+            SecurityResponseWriter.write(response, objectMapper, 500, ErrorCode.MONGO_ERROR);
+            return;
         }
 
-        // Continue với filter tiếp theo trong chain
         filterChain.doFilter(request, response);
     }
 
+    private static String bearer(HttpServletRequest request) {
+        String h = request.getHeader("Authorization");
+        return (h != null && h.startsWith("Bearer ")) ? h.substring(7) : null;
+    }
+
     // iat cat ve giay nho hon moc thu hoi, thieu iat ma co moc thi tu choi
-    private boolean isRevoked(String jwt, UserDetails userDetails) {
-        if (!(userDetails instanceof UserEntity user) || user.getSessionsValidAfter() == null) {
+    private boolean isRevoked(Date iat, UserEntity user) {
+        if (user.getSessionsValidAfter() == null) {
             return false;
         }
-        Date iat = jwtService.extractIssuedAt(jwt);
         if (iat == null) return true;
         Instant issuedAt = Instant.ofEpochSecond(iat.getTime() / 1000);
         return issuedAt.isBefore(user.getSessionsValidAfter().truncatedTo(ChronoUnit.SECONDS));

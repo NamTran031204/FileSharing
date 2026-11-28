@@ -61,7 +61,7 @@ public record FixedSettings(App app, Auth auth, Upload upload, Download download
 
     public static final FixedSettings DEFAULTS = new FixedSettings(
             new App("http://localhost:5173", List.of("http://localhost:5173")),
-            new Auth(Duration.ofHours(24), Duration.ofDays(7)),
+            new Auth(Duration.ofHours(1), Duration.ofDays(7)),
             new Upload(DataSize.ofGigabytes(50), Duration.ofSeconds(900), 6, Duration.ofHours(24), 20, true,
                     Duration.ofDays(7), 20, Duration.ofHours(24), Duration.ofHours(48), Duration.ofSeconds(900),
                     Duration.ofHours(24)),

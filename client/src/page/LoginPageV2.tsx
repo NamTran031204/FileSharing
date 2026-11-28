@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, type Location, useLocation, useNavigate } from 'react-router-dom';
+import { Link, type Location, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { observer } from 'mobx-react-lite';
 import { Button, Checkbox, Divider, Form, Input, theme } from 'antd';
 import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
@@ -8,6 +9,7 @@ import { ApiError } from '../api/baseApi.ts';
 import uiUtils from '../utils/uiUtils.tsx';
 import logo from '../assets/logo/logo2k.png';
 import i18n from '../i18n';
+import { useStore } from '../store';
 
 interface LoginFormValues {
   email: string;
@@ -15,8 +17,9 @@ interface LoginFormValues {
   remember?: boolean;
 }
 
-const LoginPageV2 = () => {
+const LoginPageV2 = observer(() => {
   const { token } = theme.useToken();
+  const { sessionStore } = useStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,9 +34,9 @@ const LoginPageV2 = () => {
         email: values.email,
         password: values.password,
       });
-      setTimeout(() => {
-        navigate(redirectTo, { replace: true });
-      }, 2000);
+      // cookie da duoc dat: nap user (roles) xong moi chuyen trang de ProtectedRoute khong day nguoc ve login
+      await sessionStore.loadCurrentUser();
+      navigate(redirectTo, { replace: true });
     } finally {
       setIsSubmitting(false);
     }
@@ -47,6 +50,7 @@ const LoginPageV2 = () => {
     setIsSubmitting(true);
     try {
       await authApiResource.loginWithGoogle(credentialResponse.credential);
+      await sessionStore.loadCurrentUser();
       navigate(redirectTo, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.code === '5203') {
@@ -58,6 +62,11 @@ const LoginPageV2 = () => {
       setIsSubmitting(false);
     }
   };
+
+  // da dang nhap thi khong o lai trang dang nhap
+  if (sessionStore.userLoaded && sessionStore.user) {
+    return <Navigate to={redirectTo} replace />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -172,6 +181,6 @@ const LoginPageV2 = () => {
       </footer>
     </div>
   );
-};
+});
 
 export default LoginPageV2;

@@ -1,6 +1,6 @@
 import { API_BASE, ApiError, type CommonResponse } from './baseApi';
 
-// Fetch rieng cho guest: khong gui Authorization, khong dung tokenManager.
+// Fetch rieng cho guest: credentials omit nen khong gui cookie, khong qua authFetch.
 // Server tra loi trong envelope CommonResponse, ke ca khi HTTP status khong phai 2xx.
 
 export interface ProofLanding {
@@ -47,6 +47,7 @@ async function call<T>(
     const res = await fetch(`${API_BASE}/public/proof${path}`, {
         method,
         headers,
+        credentials: 'omit',
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
 

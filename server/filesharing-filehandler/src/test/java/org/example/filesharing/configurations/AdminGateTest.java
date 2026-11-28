@@ -3,7 +3,10 @@ package org.example.filesharing.configurations;
 import com.file.service.filesharing.core.enums.auth.UserGrantedRole;
 import com.file.service.filesharing.core.exceptions.GlobalExceptionHandler;
 import org.example.filesharing.entities.models.AdminRoleEntity;
+import org.example.filesharing.entities.models.UserAccessTokenEntity;
 import org.example.filesharing.entities.models.UserEntity;
+import org.example.filesharing.enums.AccessTokenStatus;
+import org.example.filesharing.repositories.UserAccessTokenRepo;
 import org.example.filesharing.repositories.AdminRoleRepo;
 import org.example.filesharing.services.AdminPermissionResolver;
 import org.example.filesharing.services.JwtService;
@@ -24,7 +27,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -79,15 +81,22 @@ class AdminGateTest {
     UserDetailsService userDetailsService;
     @MockBean
     AdminRoleRepo adminRoleRepo;
+    @MockBean
+    UserAccessTokenRepo userAccessTokenRepo;
+    @MockBean
+    AuthCookies authCookies;
 
     @BeforeEach
     void setUp() {
-        when(jwtService.extractUsername("t")).thenReturn("u@test.com");
-        when(jwtService.isTokenValid(any(), any())).thenReturn(true);
+        io.jsonwebtoken.Claims claims = io.jsonwebtoken.Jwts.claims().id("j1").subject("u@test.com")
+                .issuedAt(new java.util.Date()).build();
+        when(jwtService.parse("t")).thenReturn(claims);
+        when(userAccessTokenRepo.findByTokenId("j1")).thenReturn(java.util.Optional.of(
+                UserAccessTokenEntity.builder().userId("uid").tokenId("j1").status(AccessTokenStatus.ACTIVE).build()));
     }
 
     private void dangNhap(List<UserGrantedRole> roles, List<String> adminRoleIds) {
-        UserEntity user = UserEntity.builder().email("u@test.com").enabled(true)
+        UserEntity user = UserEntity.builder().userId("uid").email("u@test.com").enabled(true)
                 .userGrantedRoles(roles).adminRoleIds(adminRoleIds).build();
         when(userDetailsService.loadUserByUsername("u@test.com")).thenReturn(user);
     }
@@ -161,5 +170,32 @@ class AdminGateTest {
         when(adminRoleRepo.findAllById(List.of("r1"))).thenReturn(List.of(
                 AdminRoleEntity.builder().id("r1").permissions(List.of("Admin.Node.GetPaged")).build()));
         assertEquals(403, status("/api/admin/drain"));
+    }
+
+    private void assert401(org.springframework.mock.web.MockHttpServletResponse res) throws Exception {
+        assertEquals(401, res.getStatus());
+        String body = res.getContentAsString();
+        assertTrue(body.contains("\"isSuccessful\":false"), body);
+        assertTrue(body.contains("\"code\":\"401\""), body);
+    }
+
+    // AC-4: khong token -> 401 envelope
+    @Test
+    void khongToken_401vaEnvelope() throws Exception {
+        assert401(mvc.perform(get("/api/project")).andReturn().getResponse());
+    }
+
+    // AC-4: token rac (parse nem MalformedJwtException) -> 401
+    @Test
+    void tokenRac_401vaEnvelope() throws Exception {
+        when(jwtService.parse("rac")).thenThrow(new io.jsonwebtoken.MalformedJwtException("rac"));
+        assert401(mvc.perform(get("/api/project").header("Authorization", "Bearer rac")).andReturn().getResponse());
+    }
+
+    // AC-4: token het han (parse nem ExpiredJwtException) -> 401
+    @Test
+    void tokenHetHan_401vaEnvelope() throws Exception {
+        when(jwtService.parse("het")).thenThrow(new io.jsonwebtoken.ExpiredJwtException(null, null, "het han"));
+        assert401(mvc.perform(get("/api/project").header("Authorization", "Bearer het")).andReturn().getResponse());
     }
 }

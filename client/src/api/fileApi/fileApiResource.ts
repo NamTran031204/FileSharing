@@ -1,5 +1,6 @@
-import baseApi, {API_BASE, type CommonResponse, tokenManager} from '../baseApi';
+import baseApi, {type CommonResponse} from '../baseApi';
 import axios from 'axios';
+import apiClient from '../apiClient';
 import type {MetadataEntity} from "./userFileApiResource.ts";
 import {UploadSessionControllerService} from '../api/UploadSessionControllerService';
 import type {
@@ -305,16 +306,12 @@ const fileApiResource = {
     directUpload: async (file: File, signal?: AbortSignal): Promise<string> => {
         const formData = new FormData();
         formData.append('file', file);
-        const token = tokenManager.getAccessToken();
 
-        const response = await axios.post<CommonResponse<string>>(
-            `${API_BASE}/file-metadata/direct-upload`,
+        const response = await apiClient.post<CommonResponse<string>>(
+            '/api/file-metadata/direct-upload',
             formData,
             {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                    'Authorization': `Bearer ${token}`,
-                },
+                headers: {'Content-Type': 'multipart/form-data'},
                 signal
             }
         );
@@ -326,8 +323,8 @@ const fileApiResource = {
     },
 
     directDownload: async (objectName: string, signal?: AbortSignal): Promise<ArrayBuffer> => {
-        const response = await axios.post<CommonResponse<number[]>>(
-            `${API_BASE}/file-metadata/direct-download`,
+        const response = await apiClient.post<CommonResponse<number[]>>(
+            '/api/file-metadata/direct-download',
             {objectName} as DirectDownloadRequestDto,
             {
                 headers: {

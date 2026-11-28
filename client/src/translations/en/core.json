@@ -26,6 +26,7 @@
     "help": "Help",
     "newProject": "New Project",
     "logout": "Logout",
+    "logoutFailed": "Logout failed, please try again",
     "createProjectFailed": "Create project failed"
   },
   "toast": {

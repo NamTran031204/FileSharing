@@ -3,19 +3,25 @@ package org.example.filesharing.services;
 import com.file.service.filesharing.core.setting.RuntimeSettings;
 import com.file.service.filesharing.core.setting.SettingKey;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import org.example.filesharing.entities.models.UserEntity;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.UUID;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import com.file.service.filesharing.core.enums.auth.AuthProvider;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Function;
 
 @Service
 public class JwtService {
@@ -30,56 +36,53 @@ public class JwtService {
         this.settings = settings;
     }
 
-    public String extractUsername(String token) {
-        return extractClaim(token, Claims::getSubject);
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    public record AccessToken(String value, String jti, Instant expiresAt) {}
+
+    /** Cap access token co jti; sub = email, provider/providerId trong claim. */
+    public AccessToken issueAccessToken(UserEntity user, AuthProvider provider, String providerId) {
+        Instant now = Instant.now();
+        Instant exp = now.plus(settings.duration(SettingKey.AUTH_JWT_ACCESS_TTL));
+        String jti = UUID.randomUUID().toString();
+        var b = Jwts.builder()
+                .id(jti)
+                .subject(user.getUsername())
+                .claim("provider", provider.name())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(exp));
+        if (providerId != null) b.claim("providerId", providerId);
+        String value = b.signWith(getSignInKey(), Jwts.SIG.HS256).compact();
+        return new AccessToken(value, jti, exp);
     }
 
-    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
+    /** Kiem chu ky va han, sai thi nem JwtException. */
+    public Claims parse(String token) {
+        return extractAllClaims(token);
     }
 
-    public String generateToken(UserDetails userDetails) {
-        return generateToken(new HashMap<>(), userDetails);
+    /** Nhu parse nhung token het han van tra claims; JJWT kiem chu ky truoc han nen claims da dung chu ky. */
+    public Claims parseIgnoringExpiry(String token) {
+        try {
+            return extractAllClaims(token);
+        } catch (ExpiredJwtException e) {
+            return e.getClaims();
+        }
     }
 
-    public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
-        return buildToken(extraClaims, userDetails, settings.duration(SettingKey.AUTH_JWT_ACCESS_TTL).toMillis());
+    /** Refresh token duc: 32 byte ngau nhien, base64url khong padding. */
+    public String newRefreshToken() {
+        byte[] b = new byte[32];
+        RANDOM.nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
     }
 
-    public String generateRefreshToken(UserDetails userDetails) {
-        return buildToken(new HashMap<>(), userDetails, settings.duration(SettingKey.AUTH_JWT_REFRESH_TTL).toMillis());
-    }
-
-    private String buildToken(
-            Map<String, Object> extraClaims,
-            UserDetails userDetails,
-            long expiration
-    ) {
-        return Jwts.builder()
-                .claims(extraClaims)
-                .subject(userDetails.getUsername())
-                .issuedAt(new Date(System.currentTimeMillis()))
-                .expiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(getSignInKey(), Jwts.SIG.HS256) // Cú pháp mới của JJWT 0.12.x
-                .compact();
-    }
-
-    public boolean isTokenValid(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);
-    }
-
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    public Date extractIssuedAt(String token) {
-        return extractClaim(token, Claims::getIssuedAt);
-    }
-
-    private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
+    public static String sha256Hex(String s) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private Claims extractAllClaims(String token) {
@@ -93,16 +96,5 @@ public class JwtService {
     private SecretKey getSignInKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
-    }
-
-    public record TokenPair(String accessToken, String refreshToken) {}
-
-    public TokenPair generateTokenPair(UserDetails userDetails, AuthProvider provider, String providerId) {
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("provider", provider.name());
-        if (providerId != null) claims.put("providerId", providerId);
-        String accessToken = generateToken(claims, userDetails);
-        String refreshToken = buildToken(claims, userDetails, settings.duration(SettingKey.AUTH_JWT_REFRESH_TTL).toMillis());
-        return new TokenPair(accessToken, refreshToken);
     }
 }

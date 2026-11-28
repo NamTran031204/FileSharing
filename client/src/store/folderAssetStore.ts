@@ -12,7 +12,7 @@ import { FolderControllerService } from '../api/api/FolderControllerService';
 import { AssetControllerService } from '../api/api/AssetControllerService';
 import { CommonPagingStore } from './CommonPagingStore.ts';
 import type SessionStore from './sessionStore';
-import { API_BASE, tokenManager } from '../api/baseApi.ts';
+import { authFetch } from '../api/baseApi.ts';
 import i18n from '../i18n';
 
 interface SseAssetEvent {
@@ -386,15 +386,11 @@ class FolderAssetStore extends CommonPagingStore {
     subscribeToFolderSSE(folderId: string): void {
         this.unsubscribeFromFolderSSE();
 
-        const token = tokenManager.getAccessToken();
-        const url = `${API_BASE}/folder/${folderId}/asset-status-stream`;
+        const path = `/folder/${folderId}/asset-status-stream`;
         const controller = new AbortController();
         this._sseAbortController = controller;
 
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-
-        fetch(url, { headers, signal: controller.signal })
+        authFetch(path, { signal: controller.signal })
             .then(response => {
                 if (!response.ok || !response.body) return;
                 const reader = response.body.getReader();

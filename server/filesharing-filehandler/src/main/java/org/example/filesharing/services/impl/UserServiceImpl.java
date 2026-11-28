@@ -1,11 +1,11 @@
 package org.example.filesharing.services.impl;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.file.service.filesharing.core.entity.PageRequestDto;
 import com.file.service.filesharing.core.entity.PageResult;
 import org.example.filesharing.entities.dtos.auth.UserLoginRequestDto;
-import org.example.filesharing.entities.dtos.auth.UserLoginResponseDto;
 import org.example.filesharing.entities.dtos.auth.UserRegisterRequestDto;
 import org.example.filesharing.entities.dtos.auth.UserRegisterResponseDto;
 import org.example.filesharing.entities.dtos.user.UpdateUserRequestDto;
@@ -21,7 +21,7 @@ import com.file.service.filesharing.core.exceptions.specException.UserBusinessEx
 import org.example.filesharing.repositories.UserRepo;
 import org.example.filesharing.services.AdminPermissionResolver;
 import org.example.filesharing.services.AuditService;
-import org.example.filesharing.services.JwtService;
+import org.example.filesharing.services.AuthSessionService;
 import org.example.filesharing.services.UserService;
 import com.file.service.filesharing.core.utils.StringUtils;
 import org.springframework.data.domain.Page;
@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
 public class UserServiceImpl implements UserService {
     private final UserRepo userRepo;
     private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
+    private final AuthSessionService authSessionService;
     private final AuthenticationManager authenticationManager;
     private final AuditService auditService;
     private final AdminPermissionResolver permissionResolver;
@@ -85,9 +85,6 @@ public class UserServiceImpl implements UserService {
             throw new UserBusinessException(ErrorCode.USER_ALREADY_EXISTS, "error.user.alreadyExists");
         }
 
-        var accessToken = jwtService.generateToken(savedUser);
-        var refreshToken = jwtService.generateRefreshToken(savedUser);
-
         return UserRegisterResponseDto.builder()
                 .userId(savedUser.getUserId())
                 .email(savedUser.getEmail())
@@ -102,7 +99,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserLoginResponseDto loginUser(UserLoginRequestDto input) {
+    public AuthSessionService.IssuedSession loginUser(UserLoginRequestDto input, HttpServletRequest req) {
 
         UserEntity existingUser = userRepo.findByEmail(input.getEmail()).orElse(null);
         if (existingUser != null && existingUser.getPassword() == null) {
@@ -126,12 +123,7 @@ public class UserServiceImpl implements UserService {
         UserEntity user = userRepo.findByEmail(input.getEmail())
                 .orElseThrow(() -> new UserBusinessException(ErrorCode.USER_NOT_FOUND));
 
-        JwtService.TokenPair tokenPair = jwtService.generateTokenPair(user, AuthProvider.LOCAL, null);
-
-        return UserLoginResponseDto.builder()
-                .accessToken(tokenPair.accessToken())
-                .refreshToken(tokenPair.refreshToken())
-                .build();
+        return authSessionService.issue(user, AuthProvider.LOCAL, null, req);
     }
 
     @Override

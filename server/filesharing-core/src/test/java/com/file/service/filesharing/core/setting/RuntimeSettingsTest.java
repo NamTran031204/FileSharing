@@ -36,7 +36,7 @@ class RuntimeSettingsTest {
         settings.refresh();
         assertEquals(20, settings.intValue(SettingKey.UPLOAD_MAX_SESSIONS_PER_USER));
         assertEquals(2, settings.intValue(SettingKey.VIDEO_THREADS_PER_PROCESS));
-        assertEquals(Duration.ofHours(24), settings.duration(SettingKey.AUTH_JWT_ACCESS_TTL));
+        assertEquals(Duration.ofHours(1), settings.duration(SettingKey.AUTH_JWT_ACCESS_TTL));
         assertEquals(Duration.ofDays(30), settings.duration(SettingKey.RETENTION_PROCESSING_JOBS));
         assertEquals(50L * 1024 * 1024 * 1024, settings.dataSize(SettingKey.UPLOAD_MAX_FILE_SIZE).toBytes());
         assertEquals(List.of("http://localhost:5173"), settings.list(SettingKey.SECURITY_CORS_ALLOWED_ORIGINS));

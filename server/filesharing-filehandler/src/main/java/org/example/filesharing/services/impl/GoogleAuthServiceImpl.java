@@ -6,9 +6,9 @@ import com.file.service.filesharing.core.enums.auth.AuthProvider;
 import com.file.service.filesharing.core.enums.auth.UserGrantedRole;
 import com.file.service.filesharing.core.exceptions.ErrorCode;
 import com.file.service.filesharing.core.exceptions.specException.UserBusinessException;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.filesharing.entities.dtos.auth.UserLoginResponseDto;
 import org.example.filesharing.entities.dtos.file.EmailSenderRequestDto;
 import org.example.filesharing.entities.models.UserEntity;
 import org.example.filesharing.entities.models.user.AuthProviderInfo;
@@ -16,7 +16,7 @@ import org.example.filesharing.enums.EmailType;
 import org.example.filesharing.jobs.kafka.EmailProducer;
 import org.example.filesharing.repositories.UserRepo;
 import org.example.filesharing.services.GoogleAuthService;
-import org.example.filesharing.services.JwtService;
+import org.example.filesharing.services.AuthSessionService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -32,12 +32,12 @@ import java.util.Optional;
 public class GoogleAuthServiceImpl implements GoogleAuthService {
 
     private final UserRepo userRepo;
-    private final JwtService jwtService;
+    private final AuthSessionService authSessionService;
     private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final EmailProducer emailProducer;
 
     @Override
-    public UserLoginResponseDto authenticateWithGoogle(String credential, boolean allowRegister) {
+    public AuthSessionService.IssuedSession authenticateWithGoogle(String credential, boolean allowRegister, HttpServletRequest req) {
         GoogleIdToken idToken = verifyToken(credential);
 
         GoogleIdToken.Payload payload = idToken.getPayload();
@@ -53,11 +53,7 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
 
         UserEntity user = resolveUser(sub, email, name, picture, allowRegister);
 
-        JwtService.TokenPair tokenPair = jwtService.generateTokenPair(user, AuthProvider.GOOGLE, sub);
-        return UserLoginResponseDto.builder()
-                .accessToken(tokenPair.accessToken())
-                .refreshToken(tokenPair.refreshToken())
-                .build();
+        return authSessionService.issue(user, AuthProvider.GOOGLE, sub, req);
     }
 
     private GoogleIdToken verifyToken(String credential) {

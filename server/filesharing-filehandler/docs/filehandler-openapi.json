@@ -4194,6 +4194,14 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "versionNumber",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
         } ],
         "responses" : {
           "200" : {

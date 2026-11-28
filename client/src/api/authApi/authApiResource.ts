@@ -1,8 +1,6 @@
-import {API_BASE, ApiError, type CommonResponse, tokenManager} from '../baseApi';
+import baseApi from '../baseApi';
 import type {AuthProvider, UserRole} from "../enums.ts";
-import axios from "axios";
 import type {MetadataEntity} from "../fileApi/userFileApiResource.ts";
-import i18n from '../../i18n';
 
 export interface AuthProviderInfo {
     provider: AuthProvider;
@@ -32,116 +30,29 @@ export interface UserLoginRequestDto {
     password: string;
 }
 
-export interface UserLoginResponseDto {
-    accessToken: string;
-    refreshToken?: string;
-}
-
 export interface GoogleAuthRequestDto {
     credential: string;
 }
 
-const authAxios = axios.create({
-    baseURL: API_BASE,
-    headers: {
-        'Content-Type': 'application/json',
-    }
-});
-
+// token nam o cookie httpOnly do server dat, response khong chua token; login/register Google tra data = null
 const authApiResource = {
 
-    register: async (data: UserRegisterRequestDto) => {
-        const response = await authAxios.post<CommonResponse<UserRegisterResponseDto>>(
-            '/auth/register',
-            data
-        );
+    register: (data: UserRegisterRequestDto) =>
+        baseApi.post<UserRegisterResponseDto>('/auth/register', data),
 
-        if (!response.data.isSuccessful) {
-            throw new Error(response.data.message || i18n.t('message:auth.registerFailed'));
-        }
-        return response.data.data;
-    },
+    login: (data: UserLoginRequestDto) =>
+        baseApi.post<null>('/auth/login', data),
 
-    login: async (data: UserLoginRequestDto) => {
-        const response = await authAxios.post<CommonResponse<UserLoginResponseDto>>(
-            '/auth/login',
-            data
-        );
+    registerWithGoogle: (credential: string) =>
+        baseApi.post<null>('/auth/google/register', {credential} as GoogleAuthRequestDto),
 
-        if (!response.data.isSuccessful) {
-            throw new Error(response.data.message || i18n.t('message:auth.loginFailed'));
-        }
+    loginWithGoogle: (credential: string) =>
+        baseApi.post<null>('/auth/google/login', {credential} as GoogleAuthRequestDto),
 
-        tokenManager.setTokens(
-            response.data.data.accessToken,
-            response.data.data.refreshToken!
-        );
+    logout: () => baseApi.post<void>('/auth/logout', null),
 
-        return response.data.data;
-    },
-
-    registerWithGoogle: async (credential: string) => {
-        try {
-            const response = await authAxios.post<CommonResponse<UserLoginResponseDto>>(
-                '/auth/google/register',
-                {credential} as GoogleAuthRequestDto
-            );
-
-            if (!response.data.isSuccessful) {
-                throw new ApiError(response.data.code, response.data.message || i18n.t('message:auth.googleRegisterFailed'));
-            }
-
-            tokenManager.setTokens(
-                response.data.data.accessToken,
-                response.data.data.refreshToken!
-            );
-
-            return response.data.data;
-        } catch (err) {
-            if (axios.isAxiosError(err) && err.response?.data) {
-                const data = err.response.data as CommonResponse<UserLoginResponseDto>;
-                throw new ApiError(data.code, data.message || i18n.t('message:auth.googleRegisterFailed'));
-            }
-            throw err;
-        }
-    },
-
-    loginWithGoogle: async (credential: string) => {
-        try {
-            const response = await authAxios.post<CommonResponse<UserLoginResponseDto>>(
-                '/auth/google/login',
-                {credential} as GoogleAuthRequestDto
-            );
-
-            if (!response.data.isSuccessful) {
-                throw new ApiError(response.data.code, response.data.message || i18n.t('message:auth.googleLoginFailed'));
-            }
-
-            tokenManager.setTokens(
-                response.data.data.accessToken,
-                response.data.data.refreshToken!
-            );
-
-            return response.data.data;
-        } catch (err) {
-            if (axios.isAxiosError(err) && err.response?.data) {
-                const data = err.response.data as CommonResponse<UserLoginResponseDto>;
-                throw new ApiError(data.code, data.message || i18n.t('message:auth.googleLoginFailed'));
-            }
-            throw err;
-        }
-    },
-
-    checkLegit: async (shareToken: string) => {
-        const response = await authAxios.post<CommonResponse<MetadataEntity>>(
-            `/auth/check-legit/${shareToken}`
-        );
-
-        if (!response.data.isSuccessful) {
-            throw new Error(response.data.message || i18n.t('message:auth.notLegit'));
-        }
-        return response.data.data;
-    }
+    checkLegit: (shareToken: string) =>
+        baseApi.post<MetadataEntity>(`/auth/check-legit/${shareToken}`, null),
 
 }
 

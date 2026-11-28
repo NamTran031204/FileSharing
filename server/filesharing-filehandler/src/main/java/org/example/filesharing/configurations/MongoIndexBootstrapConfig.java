@@ -46,6 +46,8 @@ public class MongoIndexBootstrapConfig {
             applyProofSelectionIndexes();
             applyWorkerNodesIndexes();
             applyAdminRolesIndexes();
+            applyUserAccessTokensIndexes();
+            applyRefreshTokensIndexes();
 
             log.info("Mongo indexes bootstrap completed.");
         };
@@ -59,6 +61,20 @@ public class MongoIndexBootstrapConfig {
                 .on("providers.providerId", Sort.Direction.ASC));
         // dem/liet ke user theo nhom quyen quan tri
         ops.createIndex(new Index().on("adminRoleIds", Sort.Direction.ASC));
+    }
+
+    private void applyUserAccessTokensIndexes() {
+        IndexOperations ops = mongoTemplate.indexOps("user_access_tokens");
+        ops.createIndex(new Index().on("tokenId", Sort.Direction.ASC).unique().named("uk_uat_token_id"));
+        // ponytail: giu 30 ngay co dinh; can doi luc chay thi them SettingKey retention va dung applyTtlIndex
+        ops.createIndex(new Index().on("expiresAt", Sort.Direction.ASC).expire(Duration.ofDays(30)).named("idx_uat_ttl"));
+    }
+
+    private void applyRefreshTokensIndexes() {
+        IndexOperations ops = mongoTemplate.indexOps("refresh_tokens");
+        // _id la hash nen khong can index rieng
+        ops.createIndex(new Index().on("jti", Sort.Direction.ASC).named("idx_rt_jti"));
+        ops.createIndex(new Index().on("expiresAt", Sort.Direction.ASC).expire(Duration.ZERO).named("idx_rt_ttl"));
     }
 
     private void applyAdminRolesIndexes() {

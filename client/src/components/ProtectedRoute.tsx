@@ -1,7 +1,6 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import {Spin} from 'antd';
 import {observer} from 'mobx-react-lite';
-import {tokenManager} from "../api/baseApi.ts";
 import React from "react";
 import {rootStore} from "../store";
 import AccessDeniedScreen from "./share/AccessDeniedScreen.tsx";
@@ -17,20 +16,20 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = observer(({ children, roles, side, permission }: ProtectedRouteProps) => {
-    const isAuthenticated = !!tokenManager.getAccessToken();
     const location = useLocation();
     const {sessionStore} = rootStore;
 
-    if (!isAuthenticated) {
+    // doi nap xong user hien tai (SessionBootstrap) roi moi quyet dinh, ke ca route khong co roles/side/permission
+    if (!sessionStore.userLoaded) {
+        return <div className="flex h-screen items-center justify-center"><Spin size="large" /></div>;
+    }
+
+    if (!sessionStore.user) {
         // giu trang dang mo (vd /s/{token}) de dang nhap xong quay lai
         return <Navigate to="/loginv2" replace state={{ from: location }} />;
     }
 
     if (roles?.length || side || permission) {
-        // doi nap xong user hien tai (SessionBootstrap) roi moi quyet dinh
-        if (!sessionStore.userLoaded) {
-            return <div className="flex h-screen items-center justify-center"><Spin size="large" /></div>;
-        }
         const granted = sessionStore.appSession.permissionGranted;
         const adminSide = sessionStore.appSession.user?.adminSide === true;
         if (side === 'user' && adminSide) {

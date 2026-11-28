@@ -1,5 +1,5 @@
 import {type ReactNode, useEffect, useState} from 'react';
-import {BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
+import {BrowserRouter, Navigate, Route, Routes, useLocation} from 'react-router-dom';
 import {ToastContainer} from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ProtectedRoute from "./components/ProtectedRoute.tsx";
@@ -7,7 +7,7 @@ import BusyOverlay from "./components/core/common/BusyOverlay";
 import AccessDeniedScreen from "./components/share/AccessDeniedScreen.tsx";
 import {type AppRoute, ROUTER_CONFIG} from './utils/RouterConfigUtil.tsx';
 import {rootStore} from './store';
-import {tokenManager} from './api/baseApi.ts';
+import {signOut} from './api/baseApi.ts';
 
 const normalizePath = (path: string) => {
     const trimmedPath = path.trim();
@@ -78,31 +78,25 @@ const renderRoute = (route: AppRoute, routeIndex: number) => {
     );
 };
 
-// token het han / bi tu choi (401) thi baseApi/apiClient da xoa token, o day chuyen ve login
+// het phien (401 sau khi refresh hong) thi baseApi/apiClient phat auth:unauthorized, o day tai lai trang ve /loginv2
 const UnauthorizedRedirect = () => {
-    const navigate = useNavigate();
-
     useEffect(() => {
-        const onUnauthorized = () => {
-            // het phien: bo user cu de lan dang nhap sau nap lai dung role
-            rootStore.sessionStore.clearSession();
-            navigate('/login', {replace: true});
-        };
+        const onUnauthorized = () => signOut();
         window.addEventListener('auth:unauthorized', onUnauthorized);
         return () => window.removeEventListener('auth:unauthorized', onUnauthorized);
-    }, [navigate]);
+    }, []);
 
     return null;
 };
 
-// co token ma chua co user thi nap user hien tai (roles) vao sessionStore; chay lai khi doi trang
-// nen cung bat duoc truong hop vua dang nhap xong va navigate
+// chua nap user thi nap user hien tai (roles) vao sessionStore; khong dua vao token vi token o cookie httpOnly.
+// Goi silent nen trang cong khai (/proof/*, /loginv2) khong bi tai lai
 const SessionBootstrap = () => {
     const location = useLocation();
 
     useEffect(() => {
         const {sessionStore} = rootStore;
-        if (tokenManager.isAuthenticated() && !sessionStore.user) {
+        if (!sessionStore.userLoaded) {
             void sessionStore.loadCurrentUser();
         }
     }, [location.pathname]);

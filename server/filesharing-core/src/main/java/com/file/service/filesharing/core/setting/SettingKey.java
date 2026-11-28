@@ -22,7 +22,7 @@ public enum SettingKey {
     SECURITY_CORS_ALLOWED_ORIGINS("security.cors.allowed-origins", APP, STRING_LIST, "http://localhost:5173", LIVE),
 
     // AUTH
-    AUTH_JWT_ACCESS_TTL("auth.jwt.access-ttl", AUTH, DURATION, "24h", LIVE, 60, 2_592_000),
+    AUTH_JWT_ACCESS_TTL("auth.jwt.access-ttl", AUTH, DURATION, "1h", LIVE, 60, 2_592_000),
     AUTH_JWT_REFRESH_TTL("auth.jwt.refresh-ttl", AUTH, DURATION, "7d", LIVE, 3600, 31_536_000),
 
     // UPLOAD

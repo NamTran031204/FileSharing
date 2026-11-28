@@ -87,6 +87,9 @@ application:
   security:
     jwt:
       secret-key: ${JWT_SECRET_KEY}
+    cookie:
+      secure: ${AUTH_COOKIE_SECURE:false}
+      same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
 
 google:
   oauth:

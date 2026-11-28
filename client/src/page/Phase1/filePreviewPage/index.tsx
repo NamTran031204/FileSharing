@@ -10,13 +10,13 @@ import {
     LockOutlined
 } from '@ant-design/icons';
 import type {MetadataEntity} from "../../../api/fileApi/userFileApiResource.ts";
-import {tokenManager} from "../../../api/baseApi.ts";
 import fileApiResource from "../../../api/fileApi/fileApiResource.ts";
 import authApiResource from "../../../api/authApi/authApiResource.ts";
 import {FileAppPermission, ObjectVisibility} from "../../../api/enums.ts";
 import {FileViewUtil} from "../../../utils/FileViewUtil.ts";
 import NotFoundPage from "../../../components/NotFoundPage.tsx";
 import i18n from '../../../i18n';
+import {rootStore} from '../../../store';
 
 const FilePreviewPage = () => {
     const params = useParams();
@@ -37,8 +37,7 @@ const FilePreviewPage = () => {
             try {
                 setLoading(true);
 
-                const accessToken = tokenManager.getAccessToken();
-                const isLoggedIn = !!accessToken;
+                const isLoggedIn = rootStore.sessionStore.isLogined;
 
                 let data: MetadataEntity;
 

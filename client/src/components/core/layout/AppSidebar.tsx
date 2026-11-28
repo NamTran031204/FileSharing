@@ -8,6 +8,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import CreateProjectModal, {type CreateProjectFormValues} from "../../project/CreateProjectModal.tsx";
 import {useState} from "react";
 import uiUtils from "../../../utils/uiUtils.tsx";
+import authApiResource from "../../../api/authApi/authApiResource";
+import {signOut} from "../../../api/baseApi";
 import {ProjectControllerService} from "../../../api/api/ProjectControllerService";
 import type {ProjectStatus} from "../../../api/api/index.defs";
 import {useStore} from "../../../store";
@@ -56,8 +58,14 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
     navigate(key);
   };
 
-  const handleLogout = () => {
-    console.log('Logout clicked');
+  // server thu hoi phien + xoa cookie roi tai lai ve /loginv2; loi mang thi bao loi va o lai trang
+  const handleLogout = async () => {
+    try {
+      await authApiResource.logout();
+      signOut();
+    } catch {
+      uiUtils.showError(i18n.t('core:appSidebar.logoutFailed'));
+    }
   };
 
     const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);

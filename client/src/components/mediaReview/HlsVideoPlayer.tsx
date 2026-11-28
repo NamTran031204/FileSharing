@@ -3,6 +3,7 @@ import type { ReactNode, Ref } from 'react';
 import Hls from 'hls.js';
 import { useMeasure } from 'react-use';
 import { ProcessingStatus } from '../../api/api/index.defs';
+import { refreshSession, signOut } from '../../api/baseApi';
 import { buildHlsManifestUrl, createHlsXhrSetup } from '../../api/hlsApiResource';
 import { IconPlay } from '../imageReview/icons/ReviewIcons';
 import i18n from '../../i18n';
@@ -163,6 +164,13 @@ const HlsVideoPlayer = forwardRef<HlsVideoPlayerHandle, Props>(
           }
         });
         hls.on(Hls.Events.ERROR, (_e, data) => {
+          // 401 (ke ca khong fatal): access het han -> refresh roi tai tiep; refresh nem loi thi khong dang xuat
+          if (data.response?.code === 401) {
+            refreshSession()
+              .then((ok) => (ok ? hls.startLoad() : signOut()))
+              .catch(() => {});
+            return;
+          }
           if (data.fatal) {
             console.error('[HLS] Fatal error:', data.type, data.details);
           }

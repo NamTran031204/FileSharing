@@ -26,6 +26,7 @@
     "help": "Trợ giúp",
     "newProject": "Dự án mới",
     "logout": "Đăng xuất",
+    "logoutFailed": "Đăng xuất thất bại, vui lòng thử lại",
     "createProjectFailed": "Tạo dự án thất bại"
   },
   "toast": {

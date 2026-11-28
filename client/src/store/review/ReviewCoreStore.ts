@@ -20,7 +20,7 @@ import { AssetVersionControllerService } from '../../api/api/AssetVersionControl
 import { FolderControllerService } from '../../api/api/FolderControllerService';
 import { ProjectControllerService } from '../../api/api/ProjectControllerService';
 import { ReviewSessionControllerService } from '../../api/api/ReviewSessionControllerService';
-import { API_BASE, tokenManager } from '../../api/baseApi';
+import { authFetch } from '../../api/baseApi';
 import userApiResource from '../../api/userApiResource';
 import i18n from '../../i18n';
 
@@ -664,20 +664,16 @@ export class ReviewCoreStore {
   subscribeAnnotationSSE(): void {
     this.unsubscribeAnnotationSSE();
 
-    const token = tokenManager.getAccessToken();
-    const url = `${API_BASE}/annotation/subscribe/${this.assetId}`;
+    const path = `/annotation/subscribe/${this.assetId}`;
     const controller = new AbortController();
     this._sseAbortController = controller;
-
-    const headers: Record<string, string> = {};
-    if (token) headers['Authorization'] = `Bearer ${token}`;
 
     let retryDelay = 1000;
 
     const connect = async (): Promise<void> => {
       try {
-        console.log('[SSE] Connecting:', url);
-        const response = await fetch(url, { headers, signal: controller.signal });
+        console.log('[SSE] Connecting:', path);
+        const response = await authFetch(path, { signal: controller.signal });
 
         if (!response.ok || !response.body) {
           console.warn('[SSE] Bad response status:', response.status);

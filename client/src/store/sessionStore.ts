@@ -1,8 +1,7 @@
 import {action, computed, makeObservable, observable, runInAction} from 'mobx';
-import {UserControllerService} from '../api/api/UserControllerService';
-import type {FolderEntity, FolderTreeItemDTO, ProjectEntity, UserGrantedRole} from '../api/api/index.defs';
+import type {FolderEntity, FolderTreeItemDTO, ProjectEntity, UserDto, UserGrantedRole} from '../api/api/index.defs';
 import type {UserRole} from '../api/enums';
-import {tokenManager} from '../api/baseApi';
+import baseApi, {ApiError} from '../api/baseApi';
 
 export interface UserSessionDto {
     userId?: string;
@@ -41,7 +40,8 @@ export class AppSessionDto {
     projectTree?: FolderTreeItemDTO[];
 
     constructor() {
-        this.isLogined = tokenManager.isAuthenticated();
+        // dang nhap = da nap duoc user (token nam o cookie httpOnly, JS khong doc duoc)
+        this.isLogined = false;
     }
 
     isGrantedRole(role: UserGrantedRole) {
@@ -81,7 +81,7 @@ class SessionStore {
     }
 
     get isLogined() {
-        return tokenManager.isAuthenticated();
+        return !!this.appSession.user;
     }
 
     get user() {
@@ -133,7 +133,7 @@ class SessionStore {
             });
         }
 
-        session.isLogined = tokenManager.isAuthenticated();
+        session.isLogined = !!session.user;
 
         this.appSession = session;
     }
@@ -174,14 +174,14 @@ class SessionStore {
 
     /**
      * Nap user hien tai (GET /api/users) vao session de co roles -> permissionGranted.
-     * Goi boi SessionBootstrap (App.tsx) khi co token ma chua co user. Loi thi bo qua: guard FE chi la UX,
-     * backend van la chot chan that.
+     * Goi boi SessionBootstrap (App.tsx) khi chua co user, va sau khi dang nhap. Di qua baseApi voi silent
+     * (khong qua apiClient) de 401 sau refresh hong chi la "chua dang nhap": user rong, khong phat auth:unauthorized
+     * (neu phat thi /proof/* va /loginv2 tai lai vo han). Loi khac thi bo qua: guard FE chi la UX, backend van la chot chan that.
      */
     async loadCurrentUser() {
         try {
-            const res = await UserControllerService.users1();
-            const dto = res?.data;
-            if (res?.isSuccessful && dto) {
+            const dto = await baseApi.get<UserDto>('/users', undefined, {silent: true});
+            if (dto) {
                 const prev = this.appSession;
                 const session = new AppSessionDto();
                 session.user = {
@@ -204,7 +204,14 @@ class SessionStore {
                 runInAction(() => this.setSession(session));
             }
         } catch (error) {
-            console.error('Load current user failed:', error);
+            if (error instanceof ApiError && error.httpStatus === 401) {
+                // chua dang nhap hoac refresh hong: bo user cu, khong phai loi
+                runInAction(() => {
+                    this.appSession = new AppSessionDto();
+                });
+            } else {
+                console.error('Load current user failed:', error);
+            }
         } finally {
             runInAction(() => {
                 this.userLoaded = true;
