@@ -55,6 +55,10 @@ apiClient.interceptors.response.use(
         if (error?.response?.data?.code === '5701') {
             window.dispatchEvent(new CustomEvent('access:denied'));
         }
+        // PROJECT_NOT_FOUND: App hien man "Tai nguyen khong ton tai"
+        if (error?.response?.data?.code === '5301') {
+            window.dispatchEvent(new CustomEvent('resource:not-found'));
+        }
         // dung message da dich cua server (vd 5702 can vai tro COMMENTER) thay "Request failed with status code ..."
         const serverMessage = error?.response?.data?.message;
         if (typeof serverMessage === 'string' && serverMessage) {

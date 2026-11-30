@@ -5,6 +5,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import ProtectedRoute from "./components/ProtectedRoute.tsx";
 import BusyOverlay from "./components/core/common/BusyOverlay";
 import AccessDeniedScreen from "./components/share/AccessDeniedScreen.tsx";
+import NotFoundScreen from "./components/share/NotFoundScreen.tsx";
 import {type AppRoute, ROUTER_CONFIG} from './utils/RouterConfigUtil.tsx';
 import {rootStore} from './store';
 import {signOut} from './api/baseApi.ts';
@@ -108,13 +109,20 @@ const SessionBootstrap = () => {
 const AccessDeniedGate = ({children}: {children: ReactNode}) => {
     const location = useLocation();
     const [deniedKey, setDeniedKey] = useState<string | null>(null);
+    const [notFoundKey, setNotFoundKey] = useState<string | null>(null);
 
     useEffect(() => {
         const onDenied = () => setDeniedKey(location.key);
+        const onNotFound = () => setNotFoundKey(location.key);
         window.addEventListener('access:denied', onDenied);
-        return () => window.removeEventListener('access:denied', onDenied);
+        window.addEventListener('resource:not-found', onNotFound);
+        return () => {
+            window.removeEventListener('access:denied', onDenied);
+            window.removeEventListener('resource:not-found', onNotFound);
+        };
     }, [location.key]);
 
+    if (notFoundKey === location.key) return <NotFoundScreen/>;
     return deniedKey === location.key ? <AccessDeniedScreen/> : <>{children}</>;
 };
 

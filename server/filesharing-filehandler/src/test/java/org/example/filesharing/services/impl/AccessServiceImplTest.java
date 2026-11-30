@@ -122,14 +122,14 @@ class AccessServiceImplTest {
     @Test
     void lockedProjectNamesStatusInsteadOfRole() {
         grant("F1", GUEST, AccessRole.EDITOR);
-        project.setStatus(ProjectStatus.ARCHIVED);
+        project.setStatus(ProjectStatus.COMPLETED);
 
         FileBusinessException e = assertThrows(FileBusinessException.class,
                 () -> service.require(ResourceRef.folder("F1a"), Action.UPLOAD));
 
         assertEquals(ErrorCode.ACTION_NOT_ALLOWED, e.getErrorCode());
-        assertArrayEquals(new Object[]{"ARCHIVED"}, e.getArgs());
-        assertTrue(localized(e, Locale.forLanguageTag("vi")).contains("ARCHIVED"));
+        assertArrayEquals(new Object[]{"COMPLETED"}, e.getArgs());
+        assertTrue(localized(e, Locale.forLanguageTag("vi")).contains("COMPLETED"));
     }
 
     @Test
@@ -303,6 +303,55 @@ class AccessServiceImplTest {
 
         assertEquals(List.of("F1", "F1a"), visible);
         verifyNoInteractions(mongoTemplate);
+    }
+
+    // ---------- thung rac cua project (ARCHIVED) ----------
+
+    @Test
+    void nonOwnerGetsProjectNotFoundOnArchivedProject() {
+        project.setStatus(ProjectStatus.ARCHIVED);
+        asset("A1", "F1", false);
+        FileBusinessException expected = new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND);
+        for (String user : List.of(MEMBER, GUEST)) {
+            asUser(user);
+            for (ResourceRef ref : List.of(ResourceRef.project(P), ResourceRef.folder("F1a"), ResourceRef.asset("A1"))) {
+                FileBusinessException e = assertThrows(FileBusinessException.class,
+                        () -> service.require(ref, Action.VIEW), user + " " + ref);
+                assertEquals(ErrorCode.PROJECT_NOT_FOUND, e.getErrorCode());
+                assertEquals(expected.getMessage(), e.getMessage());
+                assertArrayEquals(expected.getArgs(), e.getArgs());
+            }
+        }
+    }
+
+    @Test
+    void ownerOfArchivedProjectOnlyKeepsTrashAllowedActions() {
+        project.setStatus(ProjectStatus.ARCHIVED);
+        asUser(OWNER);
+        FileBusinessException e = assertThrows(FileBusinessException.class,
+                () -> service.require(ResourceRef.project(P), Action.MANAGE_PROJECT));
+        assertEquals(ErrorCode.ACTION_NOT_ALLOWED, e.getErrorCode());
+        assertEquals("error.access.projectLocked", e.getMessage());
+        assertArrayEquals(new Object[]{"ARCHIVED"}, e.getArgs());
+        assertDoesNotThrow(() -> service.require(ResourceRef.project(P), Action.DOWNLOAD));
+    }
+
+    @Test
+    void filterVisibleOnArchivedProjectIsNotFoundForCollaborator() {
+        project.setStatus(ProjectStatus.ARCHIVED);
+        asUser(MEMBER);
+        List<FolderEntity> all = List.of(folders.get("F1"), folders.get("F2"));
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.filterVisible(project, all));
+        assertEquals(ErrorCode.PROJECT_NOT_FOUND, e.getErrorCode());
+    }
+
+    @Test
+    void resolveWithExplicitOwnerOnArchivedProjectDoesNotReadCurrentUser() {
+        project.setStatus(ProjectStatus.ARCHIVED);
+        AccessContext ctx = service.resolve(ResourceRef.project(P), OWNER);
+        assertEquals(AccessRole.OWNER, ctx.own());
+        verify(auditService, never()).getCurrentUserId();
+        verify(auditService, never()).getCurrentUser();
     }
 
     // ---------- myAccess (T17) ----------

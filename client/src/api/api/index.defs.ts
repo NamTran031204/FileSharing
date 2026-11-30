@@ -899,6 +899,12 @@ export interface ProjectEntity {
   status?: ProjectStatus;
 
   /**  */
+  statusBeforeTrash?: ProjectStatus;
+
+  /**  */
+  storagePurgedAt?: Date;
+
+  /**  */
   settings?: AccessSettings;
 }
 

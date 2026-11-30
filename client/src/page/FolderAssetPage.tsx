@@ -1,11 +1,12 @@
 import { CloudUploadOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
-import { Button, Modal, Select, Tag } from 'antd';
+import { Alert, Button, Modal, Select, Tag } from 'antd';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
     Action,
     ProcessingStatus,
+    ProjectStatus,
     type FolderDetailDTO,
     type FolderEntity,
     type FolderListItemDTO,
@@ -32,6 +33,7 @@ import { useStore } from '../store';
 import { FolderControllerService } from '../api/api/FolderControllerService';
 import { ProjectControllerService } from '../api/api/ProjectControllerService';
 import { AccessControllerService } from '../api/api/AccessControllerService';
+import { useProjectActions } from '../components/project/useProjectActions.tsx';
 import ShareModal, { type ShareTarget } from '../components/share/ShareModal.tsx';
 import ProofSelectionsDrawer from '../components/proof/ProofSelectionsDrawer.tsx';
 import i18n from '../i18n';
@@ -309,6 +311,13 @@ const FolderAssetPage = observer(function FolderAssetPage() {
         setRefreshKey((k) => k + 1);
     };
 
+    const projectActions = useProjectActions({
+        project,
+        onChanged: handleAccessChanged,
+        onLeft: () => navigate('/projects'),
+        onTrashed: () => navigate('/projects'),
+    });
+
     const handleMutationSuccess = () => {
         if (!projectId) return;
         void folderStore.fetchFolders(projectId, currentFolderId);
@@ -440,6 +449,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                     danger: true,
                     onClick: () => uiUtils.showInfor(i18n.t('layout:folderAssetPage.luuTruFolderChuaNoi')),
                 },
+                ...(projectActions.items?.length ? [{ type: 'divider' as const }, ...projectActions.items] : []),
             ]}
             right={
                 <>
@@ -542,7 +552,20 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     const allowed = <T,>(actions: ActionDropdownItem<T>[]) =>
         actions.filter((a) => !a.permission || folderStore.can(a.permission));
 
-    const contentTop = showAdvancedSearch ? (
+    const trashBanner = project?.status === ProjectStatus.ARCHIVED ? (
+        <Alert
+            type="warning"
+            showIcon
+            title={i18n.t('project:trash.banner')}
+            action={
+                <Button size="small" onClick={projectActions.openRestore}>
+                    {i18n.t('project:trash.restore')}
+                </Button>
+            }
+        />
+    ) : null;
+
+    const searchPanel = showAdvancedSearch ? (
         <div className="flex shrink-0 items-end gap-4 rounded-xl border border-border bg-card px-6 py-5">
             <div className="flex flex-col gap-1">
                 <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -580,6 +603,13 @@ const FolderAssetPage = observer(function FolderAssetPage() {
         </div>
     ) : null;
 
+    const contentTop = trashBanner || searchPanel ? (
+        <>
+            {trashBanner}
+            {searchPanel}
+        </>
+    ) : null;
+
     return (
         <>
             <FolderAssetCommonCrudPage<FolderListItemDTO, AssetSummaryDto>
@@ -610,6 +640,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                         membersError={membersError}
                         collapsed={insightCollapsed}
                         onToggle={() => setInsightCollapsed((value) => !value)}
+                        onManageMembers={isProjectMember && project?.myAccess?.capabilities?.includes(Action.VIEW_PEOPLE) ? projectActions.openMembers : undefined}
                     />
                 }
                 folders={folderStore.folders}
@@ -666,6 +697,8 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                 }
                 contentTop={contentTop}
             />
+
+            {projectActions.modals}
 
             {shareTarget && (
                 <ShareModal

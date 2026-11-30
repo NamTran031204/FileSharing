@@ -28,6 +28,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import org.mockito.ArgumentCaptor;
+import com.mongodb.client.result.UpdateResult;
+import com.file.service.filesharing.core.entity.PageRequestDto;
+import com.file.service.filesharing.core.enums.AuditAction;
+import org.example.filesharing.entities.dtos.auditlog.AuditLogCreateDTO;
+import org.example.filesharing.entities.dtos.project.ProjectFilterDTO;
+import org.bson.Document;
 import org.springframework.data.mongodb.core.query.UpdateDefinition;
 
 import java.util.ArrayList;
@@ -35,7 +43,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,6 +62,7 @@ class ProjectServiceImplTest {
 
     private AccessService accessService;
     private AuditService auditService;
+    private AuditLogService auditLogService;
     private MongoTemplate mongoTemplate;
     private ProjectRepo projectRepo;
     private UserRepo userRepo;
@@ -64,8 +76,9 @@ class ProjectServiceImplTest {
         accessService = mock(AccessService.class);
         auditService = mock(AuditService.class);
         mongoTemplate = mock(MongoTemplate.class);
+        auditLogService = mock(AuditLogService.class);
         service = new ProjectServiceImpl(projectRepo, userRepo, mock(ReviewSessionRepo.class),
-                mongoTemplate, auditService, mock(AuditLogService.class), accessService);
+                mongoTemplate, auditService, auditLogService, accessService);
 
         project = ProjectEntity.builder().projectId(PX).ownerId(OWNER).status(ProjectStatus.ACTIVE)
                 .collaborators(new ArrayList<>(List.of(
@@ -166,21 +179,180 @@ class ProjectServiceImplTest {
         verify(accessService, never()).require(any(), any());
     }
 
+    private void matched(long n) {
+        when(mongoTemplate.updateFirst(any(Query.class), any(UpdateDefinition.class), eq(ProjectEntity.class)))
+                .thenReturn(UpdateResult.acknowledged(n, n, null));
+    }
+
+    private void neverWritten() {
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(UpdateDefinition.class), eq(ProjectEntity.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    private Document sentSet(ArgumentCaptor<UpdateDefinition> u) {
+        return (Document) ((Update) u.getValue()).getUpdateObject().get("$set");
+    }
+
     @Test
-    void statusTransitionPicksActionByArchived() {
+    void statusEndpointRejectsArchivedAndAlwaysNeedsManageProject() {
         loginAs(MANAGER);
         when(accessService.require(any(), any())).thenThrow(denied());
+
+        UserBusinessException e = assertThrows(UserBusinessException.class,
+                () -> service.updateProjectStatus(PX, ProjectStatus.ARCHIVED));
+        assertEquals(ErrorCode.BAD_REQUEST, e.getErrorCode());
+        verify(accessService, never()).require(any(), any());
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(UpdateDefinition.class), eq(ProjectEntity.class));
 
         assertThrows(FileBusinessException.class, () -> service.updateProjectStatus(PX, ProjectStatus.COMPLETED));
         verify(accessService).require(ResourceRef.project(PX), Action.MANAGE_PROJECT);
 
-        assertThrows(FileBusinessException.class, () -> service.updateProjectStatus(PX, ProjectStatus.ARCHIVED));
-        verify(accessService).require(ResourceRef.project(PX), Action.ARCHIVE_PROJECT);
-
         project.setStatus(ProjectStatus.ARCHIVED);
         clearInvocations(accessService);
         assertThrows(FileBusinessException.class, () -> service.updateProjectStatus(PX, ProjectStatus.ACTIVE));
-        verify(accessService).require(ResourceRef.project(PX), Action.ARCHIVE_PROJECT);
+        verify(accessService).require(ResourceRef.project(PX), Action.MANAGE_PROJECT);
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(UpdateDefinition.class), eq(ProjectEntity.class));
+    }
+
+    @Test
+    void archiveFromCompletedStoresStatusBeforeTrashWithConditionAndAudit() {
+        loginAs(OWNER);
+        project.setStatus(ProjectStatus.COMPLETED);
+        when(accessService.require(any(), any())).thenReturn(ctx(AccessRole.OWNER));
+        matched(1);
+
+        service.archiveProject(PX);
+
+        ArgumentCaptor<Query> q = ArgumentCaptor.forClass(Query.class);
+        ArgumentCaptor<UpdateDefinition> u = ArgumentCaptor.forClass(UpdateDefinition.class);
+        verify(mongoTemplate).updateFirst(q.capture(), u.capture(), eq(ProjectEntity.class));
+        Document set = sentSet(u);
+        assertEquals(ProjectStatus.COMPLETED, set.get("statusBeforeTrash"));
+        assertEquals(ProjectStatus.ARCHIVED, set.get("status"));
+        assertNotNull(set.get("trashedAt"));
+        String query = q.getValue().getQueryObject().toString();
+        assertTrue(query.contains("status") && query.contains("ACTIVE") && query.contains("COMPLETED"), query);
+        assertTrue(query.contains("isActive"), query);
+        ArgumentCaptor<AuditLogCreateDTO> a = ArgumentCaptor.forClass(AuditLogCreateDTO.class);
+        verify(auditLogService).createAuditLog(a.capture());
+        assertEquals(AuditAction.TRASH, a.getValue().getAction());
+    }
+
+    @Test
+    void archiveWhenAlreadyArchivedIsBadRequestAndWritesNothing() {
+        loginAs(OWNER);
+        project.setStatus(ProjectStatus.ARCHIVED);
+        when(accessService.require(any(), any())).thenReturn(ctx(AccessRole.OWNER));
+
+        UserBusinessException e = assertThrows(UserBusinessException.class, () -> service.archiveProject(PX));
+
+        assertEquals(ErrorCode.BAD_REQUEST, e.getErrorCode());
+        neverWritten();
+    }
+
+    @Test
+    void archiveLostRaceIsBadRequestWithoutAudit() {
+        loginAs(OWNER);
+        when(accessService.require(any(), any())).thenReturn(ctx(AccessRole.OWNER));
+        matched(0);
+
+        UserBusinessException e = assertThrows(UserBusinessException.class, () -> service.archiveProject(PX));
+
+        assertEquals(ErrorCode.BAD_REQUEST, e.getErrorCode());
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void restoreReturnsToStatusBeforeTrashAndAuditsRestore() {
+        loginAs(OWNER);
+        project.setStatus(ProjectStatus.ARCHIVED);
+        project.setStatusBeforeTrash(ProjectStatus.COMPLETED);
+        when(accessService.require(any(), any())).thenReturn(ctx(AccessRole.OWNER));
+        matched(1);
+
+        service.restoreProject(PX);
+
+        ArgumentCaptor<UpdateDefinition> u = ArgumentCaptor.forClass(UpdateDefinition.class);
+        verify(mongoTemplate).updateFirst(any(Query.class), u.capture(), eq(ProjectEntity.class));
+        assertEquals(ProjectStatus.COMPLETED, sentSet(u).get("status"));
+        Document unset = (Document) ((Update) u.getValue()).getUpdateObject().get("$unset");
+        assertTrue(unset.containsKey("trashedAt") && unset.containsKey("statusBeforeTrash"), unset.toString());
+        ArgumentCaptor<AuditLogCreateDTO> a = ArgumentCaptor.forClass(AuditLogCreateDTO.class);
+        verify(auditLogService).createAuditLog(a.capture());
+        assertEquals(AuditAction.RESTORE, a.getValue().getAction());
+    }
+
+    @Test
+    void restoreLostRaceIsBadRequestWithoutAudit() {
+        loginAs(OWNER);
+        project.setStatus(ProjectStatus.ARCHIVED);
+        when(accessService.require(any(), any())).thenReturn(ctx(AccessRole.OWNER));
+        matched(0);
+
+        UserBusinessException e = assertThrows(UserBusinessException.class, () -> service.restoreProject(PX));
+
+        assertEquals(ErrorCode.BAD_REQUEST, e.getErrorCode());
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void deleteWhenActiveIsBadRequestAndWritesNothing() {
+        loginAs(OWNER);
+        when(accessService.require(any(), any())).thenReturn(ctx(AccessRole.OWNER));
+
+        UserBusinessException e = assertThrows(UserBusinessException.class, () -> service.deleteProject(PX));
+
+        assertEquals(ErrorCode.BAD_REQUEST, e.getErrorCode());
+        neverWritten();
+    }
+
+    @Test
+    void deletedProjectIsProjectNotFound() {
+        loginAs(OWNER);
+        project.setIsActive(false);
+
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.archiveProject(PX));
+
+        assertEquals(ErrorCode.PROJECT_NOT_FOUND, e.getErrorCode());
+        verify(accessService, never()).require(any(), any());
+    }
+
+    @Test
+    void getPageArchivedFilterIsOwnerOnlyAndDefaultHidesArchived() {
+        loginAs(OWNER);
+        ProjectFilterDTO filter = new ProjectFilterDTO();
+        filter.setStatus(ProjectStatus.ARCHIVED);
+        PageRequestDto<ProjectFilterDTO> req = new PageRequestDto<>();
+        req.setFilter(filter);
+
+        service.getProjectPage(req);
+
+        ArgumentCaptor<Query> q = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).count(q.capture(), eq(ProjectEntity.class));
+        String json = q.getValue().getQueryObject().toString();
+        assertTrue(json.contains("ownerId=" + OWNER), json);
+        assertFalse(json.contains("collaborators"), json);
+
+        clearInvocations(mongoTemplate);
+        PageRequestDto<ProjectFilterDTO> empty = new PageRequestDto<>();
+        empty.setFilter(new ProjectFilterDTO());
+        service.getProjectPage(empty);
+        verify(mongoTemplate).count(q.capture(), eq(ProjectEntity.class));
+        String json2 = q.getValue().getQueryObject().toString();
+        assertTrue(json2.contains("$ne") && json2.contains("ARCHIVED"), json2);
+    }
+
+    @Test
+    void updateDetailWithArchivedStatusIsBadRequestBeforeRequire() {
+        loginAs(OWNER);
+        ProjectCreateUpdateDTO dto = new ProjectCreateUpdateDTO();
+        dto.setProjectId(PX);
+        dto.setStatus(ProjectStatus.ARCHIVED);
+
+        UserBusinessException e = assertThrows(UserBusinessException.class, () -> service.updateProjectDetail(dto));
+
+        assertEquals(ErrorCode.BAD_REQUEST, e.getErrorCode());
+        verify(accessService, never()).require(any(), any());
         verify(mongoTemplate, never()).updateFirst(any(Query.class), any(UpdateDefinition.class), eq(ProjectEntity.class));
     }
 
@@ -281,5 +453,49 @@ class ProjectServiceImplTest {
 
         assertEquals(ErrorCode.ACCESS_DENIED, e.getErrorCode());
         verifyNoInteractions(mongoTemplate);
+    }
+
+    @Test
+    void memberLeavingTrashedProjectIsNotFoundAndWritesNothing() {
+        project.setStatus(ProjectStatus.ARCHIVED);
+        loginAs(MEMBER);
+        when(accessService.resolve(ResourceRef.project(PX), MEMBER))
+                .thenThrow(new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND));
+
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.leaveProject(PX));
+
+        assertEquals(ErrorCode.PROJECT_NOT_FOUND, e.getErrorCode());
+        verifyNoInteractions(mongoTemplate);
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void statusAndDetailWriteOnlyWhileNotTrashedAndLostRaceIsNotFound() {
+        loginAs(MANAGER);
+        // buildAudit cua lop cha dung field @Autowired rieng
+        org.springframework.test.util.ReflectionTestUtils.setField(service,
+                org.example.filesharing.services.baseService.BaseAuditService.class, "auditService", auditService,
+                AuditService.class);
+        when(accessService.require(any(), any())).thenReturn(ctx(AccessRole.MANAGER));
+        matched(0);
+
+        FileBusinessException e = assertThrows(FileBusinessException.class,
+                () -> service.updateProjectStatus(PX, ProjectStatus.COMPLETED));
+        assertEquals(ErrorCode.PROJECT_NOT_FOUND, e.getErrorCode());
+        verifyNoInteractions(auditLogService);
+
+        ProjectCreateUpdateDTO dto = new ProjectCreateUpdateDTO();
+        dto.setProjectId(PX);
+        dto.setProjectName("ten moi");
+        e = assertThrows(FileBusinessException.class, () -> service.updateProjectDetail(dto));
+        assertEquals(ErrorCode.PROJECT_NOT_FOUND, e.getErrorCode());
+
+        ArgumentCaptor<Query> q = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate, times(2)).updateFirst(q.capture(), any(UpdateDefinition.class), eq(ProjectEntity.class));
+        for (Query sent : q.getAllValues()) {
+            Document where = sent.getQueryObject();
+            assertEquals(new Document("$ne", ProjectStatus.ARCHIVED), where.get("status"), where.toString());
+            assertEquals(true, where.get("isActive"), where.toString());
+        }
     }
 }

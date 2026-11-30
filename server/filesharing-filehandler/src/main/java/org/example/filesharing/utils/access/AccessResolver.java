@@ -26,7 +26,22 @@ import java.util.function.Predicate;
  */
 public final class AccessResolver {
 
+    // project trong thung rac: owner chi con cac hanh dong nay
+    private static final Set<Action> TRASH_ALLOWED = java.util.EnumSet.of(Action.VIEW, Action.VIEW_PEOPLE,
+            Action.DOWNLOAD, Action.VIEW_PROOF_SELECTIONS, Action.VIEW_AUDIT_LOG, Action.ARCHIVE_PROJECT);
+
     private AccessResolver() {
+    }
+
+    /** Project trong thung rac an voi moi nguoi tru owner; userId null coi nhu khong phai owner. */
+    public static boolean hiddenInTrash(ProjectEntity project, String userId) {
+        return project.getStatus() == ProjectStatus.ARCHIVED && (userId == null || !userId.equals(project.getOwnerId()));
+    }
+
+    /** Hanh dong bi khoa boi trang thai project: chan ghi khi ARCHIVED/COMPLETED, ARCHIVED chi cho TRASH_ALLOWED. */
+    public static boolean lockedFor(ProjectStatus status, Action action) {
+        return (action.blockedByStatus() && isLocked(status))
+                || (status == ProjectStatus.ARCHIVED && !TRASH_ALLOWED.contains(action));
     }
 
     /** chain: folder to tien -> folder dich, da validate; rong neu tai nguyen o goc project. */
@@ -79,7 +94,7 @@ public final class AccessResolver {
         if (ctx == null || ctx.role() == null) {
             return false;
         }
-        if (action.blockedByStatus() && isLocked(ctx.projectStatus())) {
+        if (lockedFor(ctx.projectStatus(), action)) {
             return false;
         }
         if (action == Action.DOWNLOAD) {

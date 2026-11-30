@@ -39,6 +39,11 @@ public class ProjectEntity extends EntityAuditBase {
 
     private ProjectStatus status; // khi cho vao thung rac -> ARCHIVE
 
+    // trang thai truoc khi vao thung rac, dung de khoi phuc
+    private ProjectStatus statusBeforeTrash;
+    // thoi diem don dep storage cua project trong thung rac, null neu chua don
+    private Instant storagePurgedAt;
+
     // project luon co viewersCanDownload (mac dinh true)
     private AccessSettings settings;
 }

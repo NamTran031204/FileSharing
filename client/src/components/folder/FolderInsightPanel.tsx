@@ -1,5 +1,5 @@
 import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
-import { Divider, Progress } from 'antd';
+import { Button, Divider, Progress } from 'antd';
 import { ProcessingStatus, type ProjectMemberDTO } from '../../api/api/index.defs';
 import { ApiPendingNote } from '../core/common/ApiPendingNote';
 import ProjectMemberAvatars from './ProjectMemberAvatars';
@@ -27,6 +27,8 @@ interface FolderInsightPanelProps {
     membersError?: boolean;
     collapsed: boolean;
     onToggle: () => void;
+    /** co prop nay thi hien nut Quan ly canh tieu de Members */
+    onManageMembers?: () => void;
 }
 
 /**
@@ -38,7 +40,7 @@ interface FolderInsightPanelProps {
  * Members da noi ProjectControllerService.members (trang cha tai, truyen qua props).
  * Recent activity: xem ApiPendingNote trong JSX — can ProjectControllerService.auditLog khi API duoc noi.
  */
-const FolderInsightPanel = ({ summaryItems, processingItems, members, membersLoading, membersError, collapsed, onToggle }: FolderInsightPanelProps) => {
+const FolderInsightPanel = ({ summaryItems, processingItems, members, membersLoading, membersError, collapsed, onToggle, onManageMembers }: FolderInsightPanelProps) => {
     if (collapsed) {
         return (
             <div className="hidden w-12 shrink-0 flex-col items-center border-l border-border bg-card py-4 xl:flex">
@@ -111,9 +113,16 @@ const FolderInsightPanel = ({ summaryItems, processingItems, members, membersLoa
 
             <Divider className="my-5" />
 
-            <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-                {i18n.t('folder:folderInsightPanel.members')}
-            </span>
+            <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+                    {i18n.t('folder:folderInsightPanel.members')}
+                </span>
+                {onManageMembers && (
+                    <Button type="link" size="small" onClick={onManageMembers}>
+                        {i18n.t('access:shareModal.manageMembers')}
+                    </Button>
+                )}
+            </div>
             <div className="mt-3">
                 <ProjectMemberAvatars members={members} loading={membersLoading} error={membersError} variant="list" />
             </div>

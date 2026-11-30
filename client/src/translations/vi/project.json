@@ -18,13 +18,16 @@
     "createDefaultFolderStructureAssets": "Tạo cấu trúc folder mặc định (Assets, Rough Cuts, Approved)",
     "projectNameIsRequired": "Vui lòng nhập tên dự án",
     "projectCodeIsRequired": "Vui lòng nhập mã dự án",
-    "nameMustBeBetween2": "Tên phải từ 2 đến 100 ký tự."
+    "nameMustBeBetween2": "Tên phải từ 2 đến 100 ký tự.",
+    "editTitle": "Sửa thông tin dự án",
+    "save": "Lưu thay đổi"
   },
   "projectOverviewCard": {
     "timeline": "Tiến độ",
     "updated": "Cập nhật",
     "active": "Đang hoạt động",
-    "completed": "Hoàn thành"
+    "completed": "Hoàn thành",
+    "trashed": "Trong thùng rác"
   },
   "category": {
     "CAMPAIGN": "CHIẾN DỊCH",
@@ -34,7 +37,54 @@
   },
   "status": {
     "ACTIVE": "ĐANG HOẠT ĐỘNG",
-    "ARCHIVED": "LƯU TRỮ",
+    "ARCHIVED": "TRONG THÙNG RÁC",
     "COMPLETED": "HOÀN THÀNH"
+  },
+  "actions": {
+    "menuLabel": "Thao tác dự án",
+    "loading": "Đang tải...",
+    "edit": "Sửa thông tin",
+    "members": "Thành viên & chia sẻ",
+    "markCompleted": "Đánh dấu hoàn thành",
+    "reopen": "Mở lại",
+    "leave": "Rời dự án",
+    "trash": "Chuyển vào thùng rác",
+    "ownerOnly": "Chỉ chủ sở hữu",
+    "restore": "Khôi phục",
+    "delete": "Xóa vĩnh viễn",
+    "trashTitle": "Chuyển dự án vào thùng rác?",
+    "trashOk": "Chuyển vào thùng rác",
+    "leaveTitle": "Rời dự án này?",
+    "leaveContent": "Bạn sẽ không còn truy cập được dự án cho đến khi được mời lại.",
+    "leaveOk": "Rời dự án",
+    "restoreTitle": "Khôi phục dự án?",
+    "restoreContent": "Dự án sẽ được trả về trạng thái trước khi chuyển vào thùng rác.",
+    "cancel": "Hủy",
+    "updated": "Đã cập nhật dự án",
+    "completed": "Đã đánh dấu hoàn thành",
+    "reopened": "Đã mở lại dự án",
+    "trashed": "Đã chuyển dự án vào thùng rác",
+    "left": "Đã rời dự án",
+    "restored": "Đã khôi phục dự án",
+    "error": "Thao tác thất bại, vui lòng thử lại",
+    "trashContent1": "Mọi thành viên và khách sẽ mất quyền truy cập dự án.",
+    "trashContent2": "Link xem và link chọn ảnh sẽ ngừng hoạt động.",
+    "trashContent3": "Nếu khôi phục trong vòng 30 ngày, dự án sẽ được trả lại như cũ.",
+    "trashContent4": "Quá 30 ngày, dự án sẽ bị xóa vĩnh viễn.",
+    "deleted": "Đã xóa vĩnh viễn dự án"
+  },
+  "trash": {
+    "tabProjects": "Dự án",
+    "tabTrash": "Thùng rác",
+    "trashedOn": "Chuyển vào ngày {{date}}",
+    "daysLeft": "còn {{count}} ngày",
+    "empty": "Thùng rác trống",
+    "restore": "Khôi phục",
+    "deleteForever": "Xóa vĩnh viễn",
+    "banner": "Dự án đang ở thùng rác, chỉ xem",
+    "deleteTitle": "Xóa vĩnh viễn dự án?",
+    "deleteContent": "Hành động này không thể hoàn tác. Toàn bộ file sẽ bị xóa khỏi storage trong lần dọn dẹp ban đêm kế tiếp.",
+    "deleteTypeName": "Nhập đúng tên dự án \"{{name}}\" để xác nhận",
+    "activeCount": "{{count}} dự án đang hoạt động"
   }
 }

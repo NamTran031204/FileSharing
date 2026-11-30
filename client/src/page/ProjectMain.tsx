@@ -1,21 +1,19 @@
 import {
-    EditOutlined,
     FileSearchOutlined,
     FilterOutlined,
-    InboxOutlined,
     PlusOutlined,
-    PushpinOutlined,
     SearchOutlined,
-    ShareAltOutlined,
     SortAscendingOutlined,
 } from '@ant-design/icons';
-import {Button, Empty, Input, Skeleton, Space, message} from 'antd';
+import {Button, Empty, Input, Skeleton, Space, Tabs, message} from 'antd';
 import {observer} from 'mobx-react-lite';
 import {useEffect, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {ProjectControllerService} from '../api/api/ProjectControllerService';
-import {type ProjectEntity, type ProjectStatus} from '../api/api/index.defs';
+import {type ProjectDetailDTO, type ProjectEntity, type ProjectStatus} from '../api/api/index.defs';
+import {useProjectActions} from '../components/project/useProjectActions.tsx';
 import CreateProjectModal, {type CreateProjectFormValues} from '../components/project/CreateProjectModal.tsx';
+import ProjectActionsMenu from '../components/project/ProjectActionsMenu.tsx';
 import ProjectOverviewCard, {type ProjectOverviewCardProps} from '../components/project/ProjectOverviewCard.tsx';
 import CommonLayout from "../layout/CommonLayout.tsx";
 import {useStore} from '../store';
@@ -31,8 +29,9 @@ const formatProjectDate = (value?: Date) => {
     return new Date(value).toLocaleDateString();
 };
 
-const toCardStatus = (status?: ProjectStatus): 'ACTIVE' | 'COMPLETED' => {
-    return status === 'ACTIVE' ? 'ACTIVE' : 'COMPLETED';
+const toCardStatus = (status?: ProjectStatus): 'ACTIVE' | 'COMPLETED' | 'ARCHIVED' => {
+    if (status === 'ACTIVE' || status === 'ARCHIVED') return status;
+    return 'COMPLETED';
 };
 
 const mapProjectToCard = (project: ProjectEntity): ProjectOverviewCardProps => {
@@ -66,6 +65,38 @@ const mapProjectToCard = (project: ProjectEntity): ProjectOverviewCardProps => {
     };
 };
 
+const TRASH_DAYS = 30;
+
+// 1 dong thung rac: hook chi can projectId/projectName nen khong goi get-by-id
+const TrashRow = ({project, onChanged}: {project: ProjectEntity; onChanged: () => void}) => {
+    const {modals, openRestore, openDelete} = useProjectActions({
+        project: project as unknown as ProjectDetailDTO,
+        onChanged,
+        onLeft: onChanged,
+    });
+    // khong co trashedAt thi job khong tu xoa, khong hien so ngay con lai
+    const daysLeft = project.trashedAt
+        ? Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(project.trashedAt).getTime()) / 86400000))
+        : null;
+
+    return (
+        <div className="flex flex-col gap-3 rounded-2xl border border-border/30 bg-card p-5 md:flex-row md:items-center md:justify-between">
+            <div>
+                <div className="text-lg font-bold text-foreground">{project.projectName}</div>
+                <div className="text-sm text-muted-foreground">
+                    {i18n.t('project:trash.trashedOn', {date: formatProjectDate(project.trashedAt)})}
+                    {daysLeft !== null && <>{' · '}{i18n.t('project:trash.daysLeft', {count: daysLeft})}</>}
+                </div>
+            </div>
+            <Space>
+                <Button onClick={openRestore}>{i18n.t('project:trash.restore')}</Button>
+                <Button danger onClick={openDelete}>{i18n.t('project:trash.deleteForever')}</Button>
+            </Space>
+            {modals}
+        </div>
+    );
+};
+
 const ProjectMain = observer(function ProjectMain() {
     const navigate = useNavigate();
     const {sessionStore} = useStore();
@@ -74,6 +105,36 @@ const ProjectMain = observer(function ProjectMain() {
     const [isCreatingProject, setIsCreatingProject] = useState(false);
     const [projects, setProjects] = useState<ProjectOverviewCardProps[]>([]);
     const [isLoadingProjects, setIsLoadingProjects] = useState(false);
+    const [tab, setTab] = useState<'projects' | 'trash'>('projects');
+    const [trashed, setTrashed] = useState<ProjectEntity[]>([]);
+    const [isLoadingTrash, setIsLoadingTrash] = useState(false);
+
+    const loadTrash = async () => {
+        try {
+            setIsLoadingTrash(true);
+            const response = await ProjectControllerService.getPage({
+                body: {
+                    maxResultCount: PAGE_SIZE,
+                    skipCount: 0,
+                    sorting: 'trashedAt desc',
+                    filter: {status: 'ARCHIVED' as ProjectStatus},
+                },
+            });
+            if (!response?.isSuccessful) throw new Error(response?.message);
+            setTrashed(response.data?.data ?? []);
+        } catch (error) {
+            console.error('Failed to load trash:', error);
+            message.error(i18n.t('layout:projectMain.khongTheTaiDanhSach'));
+            setTrashed([]);
+        } finally {
+            setIsLoadingTrash(false);
+        }
+    };
+
+    const reloadAll = () => {
+        void loadProjects();
+        void loadTrash();
+    };
 
     const loadProjects = async () => {
         try {
@@ -105,6 +166,7 @@ const ProjectMain = observer(function ProjectMain() {
 
     useEffect(() => {
         void loadProjects();
+        void loadTrash();
     }, []);
 
     const filteredProjects = useMemo(() => {
@@ -162,7 +224,7 @@ const ProjectMain = observer(function ProjectMain() {
                             <div>
                                 <h1 className="text-4xl font-extrabold tracking-tighter text-foreground">{i18n.t('layout:projectMain.projectList')}</h1>
                                 <p className="mt-1 text-sm font-medium text-muted-foreground">
-                                    {i18n.t('layout:projectMain.youHave')} <span className="font-semibold text-primary">{projects.length} active projects</span> in your workspace.
+                                    {i18n.t('layout:projectMain.youHave')} <span className="font-semibold text-primary">{i18n.t('project:trash.activeCount', {count: projects.length})}</span>
                                 </p>
                             </div>
 
@@ -176,6 +238,30 @@ const ProjectMain = observer(function ProjectMain() {
                             </Button>
                         </div>
 
+                        <Tabs
+                            activeKey={tab}
+                            onChange={(key) => setTab(key as 'projects' | 'trash')}
+                            items={[
+                                {key: 'projects', label: i18n.t('project:trash.tabProjects')},
+                                {key: 'trash', label: i18n.t('project:trash.tabTrash')},
+                            ]}
+                        />
+
+                        {tab === 'trash' && (
+                            <section className="space-y-5">
+                                {isLoadingTrash && <Skeleton active paragraph={{rows: 3}}/>}
+                                {!isLoadingTrash && trashed.map((p) => (
+                                    <TrashRow key={p.projectId} project={p} onChanged={reloadAll}/>
+                                ))}
+                                {!isLoadingTrash && trashed.length === 0 && (
+                                    <div className="rounded-2xl border border-border/30 bg-card px-6 py-16">
+                                        <Empty description={i18n.t('project:trash.empty')}/>
+                                    </div>
+                                )}
+                            </section>
+                        )}
+
+                        {tab === 'projects' && <>
                         <section className="mb-8 rounded-2xl border border-border/40 bg-card p-5">
                             <div className="flex flex-col gap-4 md:flex-row md:items-center">
                                 <div className="flex-1">
@@ -202,6 +288,13 @@ const ProjectMain = observer(function ProjectMain() {
                                     <ProjectOverviewCard
                                         key={project.code}
                                         {...project}
+                                        actions={project.projectId ? (
+                                            <ProjectActionsMenu
+                                                projectId={project.projectId}
+                                                onChanged={reloadAll}
+                                                onLeft={reloadAll}
+                                            />
+                                        ) : undefined}
                                         onClick={() => {
                                             const projectId = project.projectId;
                                             if (!projectId) return;
@@ -240,6 +333,7 @@ const ProjectMain = observer(function ProjectMain() {
                                 </div>
                             )}
                         </section>
+                        </>}
                     </div>
                 </main>
 
@@ -249,22 +343,6 @@ const ProjectMain = observer(function ProjectMain() {
                     onCancel={() => setIsCreateProjectOpen(false)}
                     onCreate={handleCreateProject}
                 />
-
-                <div className="hidden fixed z-100 w-48 overflow-hidden rounded-xl border border-border/30 bg-card py-2 shadow-lg">
-                    <Button type="text" icon={<PushpinOutlined/>} className="w-full justify-start rounded-none px-4 text-left">
-                        {i18n.t('layout:projectMain.pinProject')}
-                    </Button>
-                    <Button type="text" icon={<EditOutlined/>} className="w-full justify-start rounded-none px-4 text-left">
-                        {i18n.t('layout:projectMain.rename')}
-                    </Button>
-                    <Button type="text" icon={<ShareAltOutlined/>} className="w-full justify-start rounded-none px-4 text-left">
-                        {i18n.t('layout:projectMain.share')}
-                    </Button>
-                    <div className="my-1 h-px bg-border/40"/>
-                    <Button type="text" icon={<InboxOutlined/>} className="w-full justify-start rounded-none px-4 text-left text-destructive hover:text-destructive">
-                        {i18n.t('layout:projectMain.archive')}
-                    </Button>
-                </div>
             </CommonLayout>
         </>
     );

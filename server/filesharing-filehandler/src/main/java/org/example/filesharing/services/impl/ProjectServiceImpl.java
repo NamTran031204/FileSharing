@@ -26,6 +26,7 @@ import com.file.service.filesharing.core.exceptions.ErrorCode;
 import com.file.service.filesharing.core.exceptions.specException.CommonException;
 import com.file.service.filesharing.core.exceptions.specException.FileBusinessException;
 import com.file.service.filesharing.core.exceptions.specException.UserBusinessException;
+import com.mongodb.client.result.UpdateResult;
 import org.bson.Document;
 import org.example.filesharing.repositories.ProjectRepo;
 import org.example.filesharing.repositories.ReviewSessionRepo;
@@ -129,14 +130,17 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
     @Override
     public ProjectEntity updateProjectDetail(ProjectCreateUpdateDTO projectCreateUpdateDTO) {
         validateUpdatePayload(projectCreateUpdateDTO);
+        if (projectCreateUpdateDTO.getStatus() == ProjectStatus.ARCHIVED) {
+            // vao thung rac chi qua archive, khong qua update-detail
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "status ARCHIVED chi dat qua archive");
+        }
         if (projectCreateUpdateDTO.getCollaborators() != null) {
             // thanh vien chi doi qua /api/access (design 6.2)
             throw new UserBusinessException(ErrorCode.BAD_REQUEST, "collaborators khong doi qua update-detail, dung /api/access");
         }
 
         ProjectEntity project = getActiveProjectOrThrow(projectCreateUpdateDTO.getProjectId().trim());
-        ProjectStatus newStatus = projectCreateUpdateDTO.getStatus();
-        requireProject(project, newStatus != null ? statusAction(project.getStatus(), newStatus) : Action.MANAGE_PROJECT);
+        requireProject(project, Action.MANAGE_PROJECT);
         Update update = new Update();
 
         if (StringUtils.isNotNullOrBlank(projectCreateUpdateDTO.getProjectName())) {
@@ -176,17 +180,11 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
 
         if (projectCreateUpdateDTO.getStatus() != null) {
             project.setStatus(projectCreateUpdateDTO.getStatus());
-            if (projectCreateUpdateDTO.getStatus() == ProjectStatus.ARCHIVED) {
-                project.setTrashedAt(Instant.now());
-            } else {
-                project.setTrashedAt(null);
-            }
             update.set("status", project.getStatus());
-            setOrUnset(update, "trashedAt", project.getTrashedAt());
         }
 
         buildAudit(project, false);
-        updateProject(project.getProjectId(), update);
+        updateWhileNotTrashed(project.getProjectId(), update);
         return project;
     }
 
@@ -199,11 +197,23 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         ProjectEntity project = getActiveProjectOrThrow(projectId.trim());
         requireProject(project, Action.ARCHIVE_PROJECT);
 
-        // ban save cu: moveToTrashAudit roi buildAudit dat lai isTrash=false, nen chi luu status va trashedAt
-        updateProject(project.getProjectId(), new Update()
-                .set("status", ProjectStatus.ARCHIVED)
-                .set("trashedAt", Instant.now()));
+        ProjectStatus before = project.getStatus();
+        if (before != ProjectStatus.ACTIVE && before != ProjectStatus.COMPLETED) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "project khong o trang thai co the chuyen vao thung rac");
+        }
 
+        Instant now = Instant.now();
+        boolean matched = updateProject(project.getProjectId(),
+                Criteria.where("status").in(ProjectStatus.ACTIVE, ProjectStatus.COMPLETED).and("isActive").is(true),
+                new Update()
+                        .set("status", ProjectStatus.ARCHIVED)
+                        .set("trashedAt", now)
+                        .set("statusBeforeTrash", before));
+        if (!matched) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "project vua doi trang thai, thu lai");
+        }
+
+        writeProjectAuditLog(project, AuditAction.TRASH, buildStatusChanges(before, ProjectStatus.ARCHIVED, null, now));
         return "Project archived successfully";
     }
 
@@ -230,6 +240,11 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
             if (filter.getEndDate() != null) {
                 query.addCriteria(Criteria.where("endDate").lte(filter.getEndDate()));
             }
+        }
+
+        if (filter == null || filter.getStatus() == null) {
+            // thung rac chi hien khi loc ARCHIVED
+            query.addCriteria(Criteria.where("status").ne(ProjectStatus.ARCHIVED));
         }
 
         long totalCount = mongoTemplate.count(query, ProjectEntity.class);
@@ -302,9 +317,15 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         ProjectEntity project = getActiveProjectOrThrow(projectId.trim());
         requireProject(project, Action.ARCHIVE_PROJECT);
 
-        // ban save cu goi buildAudit sau setIsActive(false) nen isActive bi dat lai true; nay luu dung isActive=false
-        project.setIsActive(false);
-        updateProject(project.getProjectId(), new Update().set("isActive", false));
+        if (project.getStatus() != ProjectStatus.ARCHIVED) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "chi xoa duoc project trong thung rac");
+        }
+        boolean matched = updateProject(project.getProjectId(),
+                Criteria.where("status").is(ProjectStatus.ARCHIVED).and("isActive").is(true),
+                new Update().set("isActive", false));
+        if (!matched) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "project vua doi trang thai, thu lai");
+        }
 
         writeProjectAuditLog(project, AuditAction.DELETE, null);
         return "Project deleted successfully";
@@ -316,26 +337,31 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
             throw new UserBusinessException(ErrorCode.BAD_REQUEST, "projectId is required");
         }
 
-        // project da xoa (isActive=false) coi nhu khong ton tai, chi khoi phuc tu ARCHIVED
         ProjectEntity project = getActiveProjectOrThrow(projectId.trim());
         requireProject(project, Action.ARCHIVE_PROJECT);
 
         ProjectStatus beforeStatus = project.getStatus();
+        if (beforeStatus != ProjectStatus.ARCHIVED) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "project khong nam trong thung rac");
+        }
         Instant beforeTrashedAt = project.getTrashedAt();
+        ProjectStatus restored = project.getStatusBeforeTrash() != null ? project.getStatusBeforeTrash() : ProjectStatus.ACTIVE;
 
-        project.setIsActive(true);
-        project.setStatus(ProjectStatus.ACTIVE);
+        boolean matched = updateProject(project.getProjectId(),
+                Criteria.where("status").is(ProjectStatus.ARCHIVED).and("isActive").is(true),
+                new Update()
+                        .set("status", restored)
+                        .set("isTrash", false)
+                        .unset("trashedAt")
+                        .unset("statusBeforeTrash"));
+        if (!matched) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "project vua doi trang thai, thu lai");
+        }
+
+        project.setStatus(restored);
         project.setTrashedAt(null);
-
-        buildAudit(project, false);
-        updateProject(project.getProjectId(), new Update()
-                .set("isActive", true)
-                .set("isTrash", false)
-                .set("status", ProjectStatus.ACTIVE)
-                .unset("trashedAt"));
-
-        AuditChanges changes = buildStatusChanges(beforeStatus, project.getStatus(), beforeTrashedAt, project.getTrashedAt());
-        writeProjectAuditLog(project, AuditAction.STATUS_CHANGE, changes);
+        project.setStatusBeforeTrash(null);
+        writeProjectAuditLog(project, AuditAction.RESTORE, buildStatusChanges(beforeStatus, restored, beforeTrashedAt, null));
         return project;
     }
 
@@ -347,24 +373,23 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         if (status == null) {
             throw new UserBusinessException(ErrorCode.BAD_REQUEST, "status is required");
         }
+        if (status == ProjectStatus.ARCHIVED) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "status ARCHIVED chi dat qua archive");
+        }
 
         ProjectEntity project = getActiveProjectOrThrow(projectId.trim());
-        requireProject(project, statusAction(project.getStatus(), status));
+        requireProject(project, Action.MANAGE_PROJECT);
 
         ProjectStatus beforeStatus = project.getStatus();
         Instant beforeTrashedAt = project.getTrashedAt();
 
         project.setStatus(status);
-        if (status == ProjectStatus.ARCHIVED) {
-            project.setTrashedAt(Instant.now());
-        } else {
-            project.setTrashedAt(null);
-        }
+        project.setTrashedAt(null);
 
         buildAudit(project, false);
         Update update = new Update().set("status", status);
         setOrUnset(update, "trashedAt", project.getTrashedAt());
-        updateProject(project.getProjectId(), update);
+        updateWhileNotTrashed(project.getProjectId(), update);
 
         AuditChanges changes = buildStatusChanges(beforeStatus, project.getStatus(), beforeTrashedAt, project.getTrashedAt());
         writeProjectAuditLog(project, AuditAction.STATUS_CHANGE, changes);
@@ -419,6 +444,8 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
 
         ProjectEntity project = getActiveProjectOrThrow(projectId.trim());
         UserEntity currentUser = auditService.getCurrentUser();
+        // di qua AccessService de project thung rac an voi non-owner (PROJECT_NOT_FOUND)
+        accessService.resolve(ResourceRef.project(project.getProjectId()), currentUser.getUserId());
 
         if (Objects.equals(project.getOwnerId(), currentUser.getUserId())) {
             throw new UserBusinessException(ErrorCode.BAD_REQUEST, "owner cannot leave project");
@@ -523,6 +550,11 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         Criteria collaboratorByEmail = Criteria.where("collaborators")
                 .elemMatch(Criteria.where("email").is(targetEmail));
 
+        if (filter != null && filter.getStatus() == ProjectStatus.ARCHIVED) {
+            // thung rac chi owner thay
+            query.addCriteria(ownerCriteria);
+            return;
+        }
         query.addCriteria(new Criteria().orOperator(ownerCriteria, collaboratorByUserId, collaboratorByEmail));
     }
 
@@ -559,22 +591,11 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
 
     private ProjectEntity getProjectOrThrow(String projectId) {
         return projectRepo.findById(projectId)
-                .orElseThrow(() -> new FileBusinessException(
-                        ErrorCode.FILE_NOT_FOUND,
-                        "Cannot find project with id: " + projectId
-                ));
+                .orElseThrow(() -> new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND));
     }
 
     private AccessContext requireProject(ProjectEntity project, Action action) {
         return accessService.require(ResourceRef.project(project.getProjectId()), action);
-    }
-
-    // vao/ra ARCHIVED la luu tru/khoi phuc (chi owner), con lai ACTIVE <-> COMPLETED la quan ly project
-    private static Action statusAction(ProjectStatus from, ProjectStatus to) {
-        if (from != to && (from == ProjectStatus.ARCHIVED || to == ProjectStatus.ARCHIVED)) {
-            return Action.ARCHIVE_PROJECT;
-        }
-        return Action.MANAGE_PROJECT;
     }
 
     // khong doi/xoa nguoi co vai tro project cao hon minh; owner luon cao nhat
@@ -660,10 +681,7 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
     private ProjectEntity getActiveProjectOrThrow(String projectId) {
         ProjectEntity project = getProjectOrThrow(projectId);
         if (project.getIsActive() != null && !project.getIsActive()) {
-            throw new FileBusinessException(
-                    ErrorCode.FILE_NOT_FOUND,
-                    "Cannot find project with id: " + projectId
-            );
+            throw new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND);
         }
         return project;
     }
@@ -772,12 +790,21 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
                 FolderEntity.class);
     }
 
-    private void updateProject(String projectId, Update update) {
-        updateProject(projectId, null, update);
+    private boolean updateProject(String projectId, Update update) {
+        return updateProject(projectId, null, update);
+    }
+
+    // ghi khi project chua vao thung rac; thua race voi archive/delete thi coi nhu khong ton tai
+    private void updateWhileNotTrashed(String projectId, Update update) {
+        boolean matched = updateProject(projectId,
+                Criteria.where("status").ne(ProjectStatus.ARCHIVED).and("isActive").is(true), update);
+        if (!matched) {
+            throw new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND);
+        }
     }
 
     // $set dung truong doi + truong audit, khong save() ca document de khong ghi de collaborators/settings
-    private void updateProject(String projectId, Criteria extra, Update update) {
+    private boolean updateProject(String projectId, Criteria extra, Update update) {
         Query query = Query.query(Criteria.where("_id").is(projectId));
         if (extra != null) {
             query.addCriteria(extra);
@@ -785,7 +812,8 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         update.set("updateBy", auditService.getCurrentUserId())
                 .set("updateByEmail", auditService.getCurrentUserEmail())
                 .set("updatedAt", Instant.now());
-        mongoTemplate.updateFirst(query, update, ProjectEntity.class);
+        UpdateResult result = mongoTemplate.updateFirst(query, update, ProjectEntity.class);
+        return result != null && result.getMatchedCount() > 0;
     }
 
     // gia tri null thi unset, giong save() cu bo qua field null

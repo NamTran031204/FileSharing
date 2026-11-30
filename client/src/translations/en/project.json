@@ -18,13 +18,16 @@
     "createDefaultFolderStructureAssets": "Create default folder structure (Assets, Rough Cuts, Approved)",
     "projectNameIsRequired": "Project name is required",
     "projectCodeIsRequired": "Project code is required",
-    "nameMustBeBetween2": "Name must be between 2 and 100 characters."
+    "nameMustBeBetween2": "Name must be between 2 and 100 characters.",
+    "editTitle": "Edit project details",
+    "save": "Save changes"
   },
   "projectOverviewCard": {
     "timeline": "Timeline",
     "updated": "Updated",
     "active": "Active",
-    "completed": "Completed"
+    "completed": "Completed",
+    "trashed": "In trash"
   },
   "category": {
     "CAMPAIGN": "CAMPAIGN",
@@ -34,7 +37,54 @@
   },
   "status": {
     "ACTIVE": "ACTIVE",
-    "ARCHIVED": "ARCHIVED",
+    "ARCHIVED": "IN TRASH",
     "COMPLETED": "COMPLETED"
+  },
+  "actions": {
+    "menuLabel": "Project actions",
+    "loading": "Loading...",
+    "edit": "Edit details",
+    "members": "Members & sharing",
+    "markCompleted": "Mark as completed",
+    "reopen": "Reopen",
+    "leave": "Leave project",
+    "trash": "Move to trash",
+    "ownerOnly": "Owner only",
+    "restore": "Restore",
+    "delete": "Delete permanently",
+    "trashTitle": "Move this project to trash?",
+    "trashOk": "Move to trash",
+    "leaveTitle": "Leave this project?",
+    "leaveContent": "You will lose access until you are invited again.",
+    "leaveOk": "Leave project",
+    "restoreTitle": "Restore this project?",
+    "restoreContent": "The project returns to its status before it was trashed.",
+    "cancel": "Cancel",
+    "updated": "Project updated",
+    "completed": "Marked as completed",
+    "reopened": "Project reopened",
+    "trashed": "Project moved to trash",
+    "left": "You left the project",
+    "restored": "Project restored",
+    "error": "Action failed, please try again",
+    "trashContent1": "All members and guests will lose access to the project.",
+    "trashContent2": "View links and photo selection links will stop working.",
+    "trashContent3": "If restored within 30 days, the project is returned as it was.",
+    "trashContent4": "After 30 days, the project is permanently deleted.",
+    "deleted": "Project permanently deleted"
+  },
+  "trash": {
+    "tabProjects": "Projects",
+    "tabTrash": "Trash",
+    "trashedOn": "Moved on {{date}}",
+    "daysLeft": "{{count}} days left",
+    "empty": "Trash is empty",
+    "restore": "Restore",
+    "deleteForever": "Delete permanently",
+    "banner": "This project is in the trash, view only",
+    "deleteTitle": "Delete project permanently?",
+    "deleteContent": "This cannot be undone. All files will be removed from storage during the next nightly cleanup.",
+    "deleteTypeName": "Type the project name \"{{name}}\" to confirm",
+    "activeCount": "{{count}} active projects"
   }
 }

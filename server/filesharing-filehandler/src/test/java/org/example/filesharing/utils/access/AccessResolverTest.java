@@ -338,7 +338,7 @@ class AccessResolverTest {
     // ---------- cong trang thai ----------
 
     @ParameterizedTest
-    @EnumSource(value = ProjectStatus.class, names = {"ARCHIVED", "COMPLETED"})
+    @EnumSource(value = ProjectStatus.class, names = {"COMPLETED"})
     void lockedProjectBlocksWriteActionsEvenForOwner(ProjectStatus status) {
         AccessContext ctx = projectContext(AccessRole.OWNER, status, true);
         for (Action action : Action.values()) {
@@ -409,6 +409,44 @@ class AccessResolverTest {
         ProjectEntity viewer = project(ProjectStatus.ACTIVE, true, member(USER, AccessRole.VIEWER));
         assertNull(resolve(viewer, List.of(), USER, NOW, true).role());
         assertEquals(AccessRole.VIEWER, resolve(viewer, List.of(), USER, NOW, false).role());
+    }
+
+    // ---------- thung rac cua project (ARCHIVED) ----------
+
+    private static final java.util.Set<Action> TRASH_ALLOWED = java.util.EnumSet.of(Action.VIEW, Action.VIEW_PEOPLE,
+            Action.DOWNLOAD, Action.VIEW_PROOF_SELECTIONS, Action.VIEW_AUDIT_LOG, Action.ARCHIVE_PROJECT);
+
+    @ParameterizedTest
+    @EnumSource(Action.class)
+    void ownerOfArchivedProjectGetsOnlyTrashAllowed(Action action) {
+        AccessContext ctx = projectContext(AccessRole.OWNER, ProjectStatus.ARCHIVED, true);
+        assertEquals(TRASH_ALLOWED.contains(action), can(ctx, action), action.name());
+    }
+
+    static Stream<Arguments> hiddenInTrashCells() {
+        List<Arguments> cells = new ArrayList<>();
+        for (ProjectStatus status : List.of(ProjectStatus.ACTIVE, ProjectStatus.COMPLETED, ProjectStatus.ARCHIVED)) {
+            boolean archived = status == ProjectStatus.ARCHIVED;
+            cells.add(Arguments.of(status, OWNER, false));
+            cells.add(Arguments.of(status, USER, archived));
+            cells.add(Arguments.of(status, "u-stranger", archived));
+            cells.add(Arguments.of(status, null, archived));
+        }
+        return cells.stream();
+    }
+
+    @ParameterizedTest(name = "{0} user={1} hidden={2}")
+    @MethodSource("hiddenInTrashCells")
+    void hiddenInTrashTruthTable(ProjectStatus status, String userId, boolean expected) {
+        ProjectEntity p = project(status, true, member(USER, AccessRole.EDITOR));
+        assertEquals(expected, AccessResolver.hiddenInTrash(p, userId));
+    }
+
+    @Test
+    void lockedForManageProjectOnlyWhenArchived() {
+        assertTrue(AccessResolver.lockedFor(ProjectStatus.ARCHIVED, Action.MANAGE_PROJECT));
+        assertFalse(AccessResolver.lockedFor(ProjectStatus.COMPLETED, Action.MANAGE_PROJECT));
+        assertFalse(AccessResolver.lockedFor(ProjectStatus.ACTIVE, Action.MANAGE_PROJECT));
     }
 
     // ---------- chain lech ----------

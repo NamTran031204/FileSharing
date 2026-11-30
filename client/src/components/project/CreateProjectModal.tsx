@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   Button,
   Checkbox,
@@ -33,6 +33,9 @@ interface CreateProjectModalProps {
   confirmLoading?: boolean;
   onCancel: () => void;
   onCreate: (values: CreateProjectFormValues) => void;
+  /** 'edit': an category/status/client/thu muc mac dinh, nap initialValues */
+  mode?: 'create' | 'edit';
+  initialValues?: CreateProjectFormValues;
 }
 
 const getCategoryOptions = () =>
@@ -46,18 +49,26 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   confirmLoading = false,
   onCancel,
   onCreate,
+  mode = 'create',
+  initialValues: editInitialValues,
 }) => {
+  const isEdit = mode === 'edit';
   const [form] = Form.useForm<CreateProjectFormValues>();
-  const [descriptionLength, setDescriptionLength] = useState(0);
+  const description = Form.useWatch('description', form);
+  const descriptionLength = description?.length ?? 0;
 
   const initialValues = useMemo<CreateProjectFormValues>(
-    () => ({
-      category: 'CAMPAIGN',
-      projectStatus: 'ACTIVE',
-      createDefaultFolders: true,
-    }),
-    [],
+    () =>
+      isEdit
+        ? { ...editInitialValues }
+        : {
+            category: 'CAMPAIGN',
+            projectStatus: 'ACTIVE',
+            createDefaultFolders: true,
+          },
+    [isEdit, editInitialValues],
   );
+  const titleText = i18n.t(isEdit ? 'project:createProjectModal.editTitle' : 'project:createProjectModal.createProject');
 
   const handleSubmit = async () => {
     const values = await form.validateFields();
@@ -74,7 +85,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     <Modal
       open={open}
       onCancel={onCancel}
-      title={<h2 className="text-2xl font-extrabold tracking-tighter text-on-surface">{i18n.t('project:createProjectModal.createProject')}</h2>}
+      title={<h2 className="text-2xl font-extrabold tracking-tighter text-on-surface">{titleText}</h2>}
       width={960}
       destroyOnHidden
       centered
@@ -117,7 +128,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           onClick={handleSubmit}
           className="font-bold! tracking-tight!"
         >
-          {i18n.t('project:createProjectModal.createProject')}
+          {i18n.t(isEdit ? 'project:createProjectModal.save' : 'project:createProjectModal.createProject')}
         </Button>,
       ]}
     >
@@ -173,13 +184,12 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               maxLength={500}
               placeholder={i18n.t('project:createProjectModal.defineTheCreativeVisionFor')}
               className="rounded-lg!"
-              onChange={(event) => setDescriptionLength(event.target.value.length)}
             />
           </Form.Item>
         </div>
 
         <div className="pt-2 mt-2 border-t border-outline-variant/20">
-          <details className="group pt-6">
+          <details className="group pt-6" open={isEdit}>
             <summary className="flex items-center justify-between cursor-pointer list-none select-none">
               <Space size={8} className="text-primary-container!">
                 <SettingOutlined />
@@ -207,39 +217,43 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 />
               </Form.Item>
 
-              <Form.Item
-                name="category"
-                label={<span className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{i18n.t('project:createProjectModal.category')}</span>}
-              >
-                <Select options={getCategoryOptions()} className="w-full" />
-              </Form.Item>
+              {!isEdit && (
+                <>
+                <Form.Item
+                  name="category"
+                  label={<span className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{i18n.t('project:createProjectModal.category')}</span>}
+                >
+                  <Select options={getCategoryOptions()} className="w-full" />
+                </Form.Item>
 
-              <Form.Item
-                name="projectStatus"
-                label={<span className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{i18n.t('project:createProjectModal.projectStatus')}</span>}
-              >
-                <Select options={getStatusOptions()} className="w-full" />
-              </Form.Item>
+                <Form.Item
+                  name="projectStatus"
+                  label={<span className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{i18n.t('project:createProjectModal.projectStatus')}</span>}
+                >
+                  <Select options={getStatusOptions()} className="w-full" />
+                </Form.Item>
 
-              <Form.Item
-                name="clientName"
-                className="md:col-span-2"
-                label={<span className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{i18n.t('project:createProjectModal.clientName')}</span>}
-              >
-                <Input prefix={<SearchOutlined className="text-outline" />} placeholder={i18n.t('project:createProjectModal.searchForClient')} className="rounded-lg! py-3!" />
-              </Form.Item>
+                <Form.Item
+                  name="clientName"
+                  className="md:col-span-2"
+                  label={<span className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{i18n.t('project:createProjectModal.clientName')}</span>}
+                >
+                  <Input prefix={<SearchOutlined className="text-outline" />} placeholder={i18n.t('project:createProjectModal.searchForClient')} className="rounded-lg! py-3!" />
+                </Form.Item>
 
-              <Form.Item
-                name="createDefaultFolders"
-                valuePropName="checked"
-                className="md:col-span-2 mb-0!"
-              >
-                <Checkbox>
-                  <span className="text-sm font-medium text-on-surface">
-                    {i18n.t('project:createProjectModal.createDefaultFolderStructureAssets')}
-                  </span>
-                </Checkbox>
-              </Form.Item>
+                <Form.Item
+                  name="createDefaultFolders"
+                  valuePropName="checked"
+                  className="md:col-span-2 mb-0!"
+                >
+                  <Checkbox>
+                    <span className="text-sm font-medium text-on-surface">
+                      {i18n.t('project:createProjectModal.createDefaultFolderStructureAssets')}
+                    </span>
+                  </Checkbox>
+                </Form.Item>
+                </>
+              )}
             </div>
           </details>
         </div>

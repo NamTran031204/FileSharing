@@ -17,6 +17,8 @@
     "invited": "Đã mời {{email}}",
     "inviteRole": "Vai trò khi mời",
     "peopleWithAccess": "Người có quyền",
+    "completedHint": "Project đã hoàn thành — mở lại project để thêm hoặc đổi thành viên",
+    "manageMembers": "Quản lý",
     "directEmpty": "Chưa có ai được thêm trực tiếp tại đây",
     "inherited": "Kế thừa",
     "inheritedHint": "Quyền kế thừa chỉ sửa được tại nguồn.",
@@ -90,5 +92,10 @@
     "title": "Di chuyển?",
     "warning": "Quyền kế thừa sẽ theo folder đích. Người có quyền ở folder cũ có thể mất quyền.",
     "ok": "Di chuyển"
+  },
+  "notFound": {
+    "title": "Tài nguyên không tồn tại",
+    "description": "Nội dung này không tồn tại hoặc bạn không thể truy cập.",
+    "goProjects": "Về danh sách dự án"
   }
 }

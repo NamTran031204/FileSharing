@@ -17,6 +17,8 @@
     "invited": "Invited {{email}}",
     "inviteRole": "Role to invite",
     "peopleWithAccess": "People with access",
+    "completedHint": "Project is completed — reopen it to add or change members",
+    "manageMembers": "Manage",
     "directEmpty": "Nobody has been added directly here",
     "inherited": "Inherited",
     "inheritedHint": "Inherited access can only be changed at its source.",
@@ -90,5 +92,10 @@
     "title": "Move?",
     "warning": "Inherited access will follow the destination folder. People with access to the old folder may lose access.",
     "ok": "Move"
+  },
+  "notFound": {
+    "title": "Resource not found",
+    "description": "This content does not exist or you cannot access it.",
+    "goProjects": "Back to projects"
   }
 }

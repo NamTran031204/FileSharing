@@ -65,14 +65,14 @@ public class AccessServiceImpl implements AccessService {
     public AccessContext resolve(ResourceRef ref, String userId) {
         Instant now = Instant.now();
         return switch (ref.type()) {
-            case PROJECT -> AccessResolver.resolve(getProject(ref.id()), List.of(), userId, now);
+            case PROJECT -> AccessResolver.resolve(getVisibleProject(ref.id(), userId), List.of(), userId, now);
             case FOLDER -> {
                 FolderEntity folder = getFolder(ref.id());
-                yield AccessResolver.resolve(getProject(folder.getProjectId()), loadChain(folder), userId, now);
+                yield AccessResolver.resolve(getVisibleProject(folder.getProjectId(), userId), loadChain(folder), userId, now);
             }
             case ASSET -> {
                 AssetEntity asset = getAsset(ref.id());
-                ProjectEntity project = getProject(asset.getProjectId());
+                ProjectEntity project = getVisibleProject(asset.getProjectId(), userId);
                 List<FolderEntity> chain = List.of();
                 if (StringUtils.isNotNullOrBlank(asset.getFolderId())) {
                     FolderEntity folder = getFolder(asset.getFolderId());
@@ -103,7 +103,7 @@ public class AccessServiceImpl implements AccessService {
             log.debug("[access] tu choi user={} {} {} action={} role={} own={}",
                     userId, ref.type(), ref.id(), action, ctx.role(), ctx.own());
             ProjectStatus status = ctx.projectStatus();
-            if (action.blockedByStatus() && (status == ProjectStatus.ARCHIVED || status == ProjectStatus.COMPLETED)) {
+            if (AccessResolver.lockedFor(status, action)) {
                 // bi chan boi trang thai project, khong phai do thieu vai tro
                 throw new FileBusinessException(ErrorCode.ACTION_NOT_ALLOWED, PROJECT_LOCKED_KEY, status.name());
             }
@@ -114,7 +114,9 @@ public class AccessServiceImpl implements AccessService {
 
     @Override
     public List<FolderEntity> filterVisible(ProjectEntity project, List<FolderEntity> folders) {
-        return AccessResolver.visibleFolders(project, folders, auditService.getCurrentUserId(), Instant.now());
+        String userId = auditService.getCurrentUserId();
+        throwIfHiddenInTrash(project, userId);
+        return AccessResolver.visibleFolders(project, folders, userId, Instant.now());
     }
 
     @Override
@@ -181,6 +183,20 @@ public class AccessServiceImpl implements AccessService {
             throw new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND);
         }
         return project;
+    }
+
+    // project thung rac phai giong het project da xoa voi nguoi khong phai owner
+    private ProjectEntity getVisibleProject(String projectId, String userId) {
+        ProjectEntity project = getProject(projectId);
+        throwIfHiddenInTrash(project, userId);
+        return project;
+    }
+
+    private void throwIfHiddenInTrash(ProjectEntity project, String userId) {
+        if (AccessResolver.hiddenInTrash(project, userId)) {
+            log.debug("[access] tu choi vi thung rac user={} projectId={}", userId, project.getProjectId());
+            throw new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND);
+        }
     }
 
     private FolderEntity getFolder(String folderId) {

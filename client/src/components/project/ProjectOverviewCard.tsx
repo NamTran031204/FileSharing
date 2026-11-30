@@ -6,10 +6,11 @@ import {
     VideoCameraOutlined,
 } from '@ant-design/icons';
 import {Tag} from 'antd';
+import type {ReactNode} from 'react';
 import UserAvatar from "../core/common/UserAvatar.tsx";
 import i18n from '../../i18n';
 
-export type ProjectStatus = 'ACTIVE' | 'COMPLETED';
+export type ProjectStatus = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
 
 export interface ProjectMember {
     id: string;
@@ -35,7 +36,11 @@ export interface ProjectOverviewCardProps {
     extraMembers?: number;
     ownerId?: string;
     onClick?: () => void;
+    /** menu thao tac o goc phai tren (vd ProjectActionsMenu) */
+    actions?: ReactNode;
 }
+
+const statusKey = {ACTIVE: 'active', COMPLETED: 'completed', ARCHIVED: 'trashed'} as const;
 
 const ProjectOverviewCard = ({
     title,
@@ -53,15 +58,25 @@ const ProjectOverviewCard = ({
     members,
     extraMembers = 0,
     onClick,
+    actions,
 }: ProjectOverviewCardProps) => {
     const isActive = status === 'ACTIVE';
 
     return (
-        <button
-            type="button"
+        <div
+            role="button"
+            tabIndex={0}
             onClick={onClick}
-            className="group relative w-full rounded-2xl border border-border/40 bg-card p-6 text-left shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+            onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onClick?.();
+                }
+            }}
+            className="group relative block w-full cursor-pointer rounded-2xl border border-border/40 bg-card p-6 text-left shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg"
         >
+            {actions && <div className="absolute right-3 top-3 z-10">{actions}</div>}
             <div className="absolute left-2 top-1/2 hidden -translate-y-1/2 text-muted-foreground/50 transition-opacity group-hover:block">
                 <HolderOutlined/>
             </div>
@@ -80,7 +95,7 @@ const ProjectOverviewCard = ({
                                     : 'border-secondary/20 bg-muted text-primary-dark'
                             }`}
                         >
-                            {isActive ? i18n.t('project:projectOverviewCard.active') : i18n.t('project:projectOverviewCard.completed')}
+                            {i18n.t(`project:projectOverviewCard.${statusKey[status]}`)}
                         </Tag>
                     </div>
 
@@ -151,7 +166,7 @@ const ProjectOverviewCard = ({
 
                 </div>
             </div>
-        </button>
+        </div>
     );
 };
 

@@ -13,6 +13,7 @@ import com.file.service.filesharing.core.entity.models.AuditLogEntity;
 import com.file.service.filesharing.core.entity.models.FolderEntity;
 import com.file.service.filesharing.core.entity.models.MetadataEntity;
 import com.file.service.filesharing.core.entity.models.ProjectEntity;
+import com.file.service.filesharing.core.enums.ProjectStatus;
 import com.file.service.filesharing.core.enums.ReviewSessionStatus;
 import org.example.filesharing.repositories.AssetRepo;
 import org.example.filesharing.repositories.MetadataRepo;
@@ -195,6 +196,7 @@ public class DashboardServiceImpl implements DashboardService {
         Query query = new Query(accessCriteria);
         query.addCriteria(Criteria.where("isActive").is(true));
         query.addCriteria(Criteria.where("isTrash").ne(true));
+        query.addCriteria(Criteria.where("status").ne(ProjectStatus.ARCHIVED));
         return mongoTemplate.find(query, ProjectEntity.class);
     }
 

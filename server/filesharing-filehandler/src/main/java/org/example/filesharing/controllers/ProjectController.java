@@ -42,7 +42,7 @@ public class ProjectController {
         return CommonResponse.success(projectService.updateProjectDetail(projectCreateUpdateDTO));
     }
 
-    // move to trash, cap nhat status = ARCHIVE va trashedAt, khong cap nhat isActive
+    // chuyen project vao thung rac (chi owner): status = ARCHIVED, luu statusBeforeTrash va trashedAt, khong doi isActive
     @PostMapping("/archive/{projectId}")
     public CommonResponse<String> archiveProject(@PathVariable("projectId") String projectId) {
         return CommonResponse.success(projectService.archiveProject(projectId));

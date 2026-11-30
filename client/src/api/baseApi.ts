@@ -139,6 +139,10 @@ async function requestRaw<T>(path: string, init?: RequestInit, opts?: { silent?:
         if (errorData.code === '5701') {
             window.dispatchEvent(new CustomEvent('access:denied'));
         }
+        // PROJECT_NOT_FOUND: App hien man "Tai nguyen khong ton tai"
+        if (errorData.code === '5301') {
+            window.dispatchEvent(new CustomEvent('resource:not-found'));
+        }
         throw new ApiError(
             errorData.code || 'UNKNOWN_ERROR',
             errorData.message || `HTTP ${res.status}`,

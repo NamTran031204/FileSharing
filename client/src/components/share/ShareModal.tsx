@@ -7,6 +7,7 @@ import { ProjectControllerService } from '../../api/api/ProjectControllerService
 import {
     AccessRole,
     Action,
+    ProjectStatus,
     ShareTokenTime,
     SourceType,
     type LinkRequestDTO,
@@ -79,6 +80,7 @@ const ShareModal = ({ open, type, id, onClose, onChanged }: ShareModalProps) => 
     const [email, setEmail] = useState('');
     const [inviteRole, setInviteRole] = useState<AccessRole>(AccessRole.VIEWER);
     const [reloadKey, setReloadKey] = useState(0);
+    const [status, setStatus] = useState<ProjectStatus>();
 
     useEffect(() => {
         if (!open) return;
@@ -91,6 +93,7 @@ const ShareModal = ({ open, type, id, onClose, onChanged }: ShareModalProps) => 
             .then(([data, peopleRes]) => {
                 if (cancelled) return;
                 setMyAccess(data?.myAccess);
+                setStatus(type === 'project' ? (data as { status?: ProjectStatus } | undefined)?.status : undefined);
                 setViewersCanDownload(data?.settings?.viewersCanDownload ?? undefined);
                 setPeople(peopleRes.data);
             })
@@ -331,6 +334,9 @@ const ShareModal = ({ open, type, id, onClose, onChanged }: ShareModalProps) => 
 
                     <section className="flex flex-col gap-3">
                         <SectionTitle>{t('peopleWithAccess')}</SectionTitle>
+                        {type === 'project' && status === ProjectStatus.COMPLETED && myRank >= rank(AccessRole.EDITOR) && (
+                            <p className="m-0 text-sm text-muted-foreground">{t('completedHint')}</p>
+                        )}
                         {direct.length === 0 && <p className="m-0 text-sm text-muted-foreground">{t('directEmpty')}</p>}
                         <ul className="m-0 flex list-none flex-col gap-3 p-0">
                             {direct.map((person) => {
