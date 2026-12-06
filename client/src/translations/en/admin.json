@@ -159,6 +159,18 @@
         "label": "Max download URL lifetime",
         "desc": "Maximum lifetime of a download URL"
       },
+      "download_folder_max_files": {
+        "label": "Max files per folder download",
+        "desc": "Maximum number of files in one folder .zip download"
+      },
+      "download_folder_max_bytes": {
+        "label": "Max size per folder download",
+        "desc": "Maximum total size of files in one folder .zip download"
+      },
+      "download_folder_max_concurrent": {
+        "label": "Concurrent folder downloads",
+        "desc": "Maximum number of folder .zip downloads streaming at the same time on the server"
+      },
       "proof_max_name_length": {
         "label": "Max name length",
         "desc": "Maximum characters of the proof submitter name"

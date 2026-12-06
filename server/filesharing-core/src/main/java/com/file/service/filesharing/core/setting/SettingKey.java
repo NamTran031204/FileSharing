@@ -42,6 +42,9 @@ public enum SettingKey {
     // DOWNLOAD
     DOWNLOAD_URL_TTL_MIN("download.url-ttl-min", DOWNLOAD, DURATION, "900s", LIVE, 60, 604_800),
     DOWNLOAD_URL_TTL_MAX("download.url-ttl-max", DOWNLOAD, DURATION, "4h", LIVE, 60, 604_800),
+    DOWNLOAD_FOLDER_MAX_FILES("download.folder-max-files", DOWNLOAD, INT, "10000", LIVE, 1, 1_000_000),
+    DOWNLOAD_FOLDER_MAX_BYTES("download.folder-max-bytes", DOWNLOAD, DATA_SIZE, "50GB", LIVE, 1, 5_497_558_138_880L),
+    DOWNLOAD_FOLDER_MAX_CONCURRENT("download.folder-max-concurrent", DOWNLOAD, INT, "4", LIVE, 1, 64),
 
     // PROOF
     PROOF_MAX_NAME_LENGTH("proof.max-name-length", PROOF, INT, "100", LIVE, 1, 1000),

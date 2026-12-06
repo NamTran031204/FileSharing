@@ -1,5 +1,6 @@
 package org.example.filesharing.services;
 
+import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 
@@ -18,6 +19,9 @@ public interface StorageService {
     HeadObjectResult headObject(String objectName);
 
     String presignGetObject(String objectName, String downloadFileName, long fileSize);
+
+    /** Mo stream doc object bang svc-download; nguoi goi tu dong stream. */
+    InputStream openObject(String objectName);
 
     /**
      * WP6 — every in-progress multipart upload on the files bucket, paged through completely.

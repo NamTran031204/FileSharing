@@ -3,6 +3,7 @@ package org.example.filesharing.configurations;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
@@ -26,6 +27,7 @@ public class S3Config {
     /** Control plane: createMultipartUpload / listParts / completeMultipartUpload
      *  / abortMultipartUpload / headObject / listMultipartUploads — ký bằng svc-upload. */
     @Bean
+    @Primary
     public S3Client s3Client() {
         return S3Client.builder()
                 .endpointOverride(URI.create(endpoint))
@@ -33,6 +35,18 @@ public class S3Config {
                 .forcePathStyle(true)
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(uploadAccessKey, uploadSecretKey)))
+                .build();
+    }
+
+    /** Server tu doc object (tai folder dang zip) — chi doc, ky bang svc-download. */
+    @Bean("downloadS3Client")
+    public S3Client downloadS3Client() {
+        return S3Client.builder()
+                .endpointOverride(URI.create(endpoint))
+                .region(S3_REGION)
+                .forcePathStyle(true)
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(downloadAccessKey, downloadSecretKey)))
                 .build();
     }
 

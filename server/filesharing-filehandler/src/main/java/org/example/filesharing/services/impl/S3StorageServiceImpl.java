@@ -9,6 +9,7 @@ import org.example.filesharing.services.StorageService;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
@@ -19,6 +20,7 @@ import software.amazon.awssdk.services.s3.model.CompletedPart;
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.ListMultipartUploadsRequest;
@@ -33,6 +35,9 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.UploadPartRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,6 +50,7 @@ public class S3StorageServiceImpl implements StorageService {
     private static final String NO_SUCH_UPLOAD_ERROR_CODE = "NoSuchUpload";
 
     private final S3Client s3Client;
+    private final S3Client downloadS3Client;
     private final S3Presigner uploadPresigner;
     private final S3Presigner downloadPresigner;
 
@@ -54,11 +60,13 @@ public class S3StorageServiceImpl implements StorageService {
     private final RuntimeSettings settings;
 
     public S3StorageServiceImpl(S3Client s3Client,
+                                 @Qualifier("downloadS3Client") S3Client downloadS3Client,
                                  @Qualifier("uploadPresigner") S3Presigner uploadPresigner,
                                  @Qualifier("downloadPresigner") S3Presigner downloadPresigner,
                                  RuntimeSettings settings) {
         this.settings = settings;
         this.s3Client = s3Client;
+        this.downloadS3Client = downloadS3Client;
         this.uploadPresigner = uploadPresigner;
         this.downloadPresigner = downloadPresigner;
     }
@@ -199,6 +207,52 @@ public class S3StorageServiceImpl implements StorageService {
             log.error("Failed to head object: {}", objectName, e);
             throw new FileBusinessException(ErrorCode.FILE_ERROR, "Failed to read object metadata");
         }
+    }
+
+    @Override
+    public InputStream openObject(String objectName) {
+        try {
+            ResponseInputStream<GetObjectResponse> object = downloadS3Client.getObject(GetObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(objectName)
+                    .build());
+            return abortIfClosedEarly(object);
+        } catch (NoSuchKeyException e) {
+            throw new FileBusinessException(ErrorCode.FILE_NOT_FOUND, "Object not found");
+        } catch (SdkException e) {
+            log.error("Failed to open object: {}", objectName, e);
+            throw new FileBusinessException(ErrorCode.FILE_READ_ERROR, "Failed to open object");
+        }
+    }
+
+    // close() cua SDK doc xa phan con lai de tai dung ket noi; client tai zip ngat giua chung thi
+    // phai abort, neu khong se doc het object (co the hang GB) moi tra luong
+    private static InputStream abortIfClosedEarly(ResponseInputStream<GetObjectResponse> object) {
+        return new FilterInputStream(object) {
+            private boolean eof;
+
+            @Override
+            public int read() throws IOException {
+                int b = super.read();
+                eof |= b < 0;
+                return b;
+            }
+
+            @Override
+            public int read(byte[] b, int off, int len) throws IOException {
+                int n = super.read(b, off, len);
+                eof |= n < 0;
+                return n;
+            }
+
+            @Override
+            public void close() throws IOException {
+                if (!eof) {
+                    object.abort();
+                }
+                super.close();
+            }
+        };
     }
 
     @Override

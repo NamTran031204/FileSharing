@@ -21,3 +21,10 @@ ok, tôi rất hài lòng về tài liệu. Tôi chỉ có 1 số điều chỉn
 1. dễ đọc, dễ theo dõi
 2. mang tính khái quát và thiết kế (vì bản chất tài liệu này là tài liệu được viết khi chưa có bất kì dòng codebase nào được thực hiện)
 
+K2 chốt dùng mongo.
+k5 cho phép đăng nhập khi lưu refresh token lỗi -> che giấu lỗi hạ tầng. còn lưu access token lỗi thì vẫn chặn đăng nhập.
+K3: chốt dùng M2.
+các phần còn lại của 2.2 thì bên nào làm tốt hơn thì theo bên đó
+
+
+Mở link cũ khi project trong trash thì phải báo `Project không tồn tại` hoặc chung hơn là ` Tài nguyên không tồn tại`.

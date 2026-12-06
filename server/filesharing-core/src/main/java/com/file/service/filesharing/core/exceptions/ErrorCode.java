@@ -39,6 +39,8 @@ public enum ErrorCode {
     FOLDER_CIRCULAR_REFERENCE("5403", "Circular reference detected in folder structure", HttpStatus.BAD_REQUEST),
     FOLDER_PARENT_NOT_FOUND("5404", "Parent folder not found", HttpStatus.NOT_FOUND),
     FOLDER_NOT_IN_TRASH("5405", "Folder is not in trash", HttpStatus.BAD_REQUEST),
+    FOLDER_DOWNLOAD_TOO_LARGE("5406", "Folder is too large to download at once", HttpStatus.BAD_REQUEST),
+    FOLDER_DOWNLOAD_BUSY("5407", "Too many folder downloads in progress", HttpStatus.TOO_MANY_REQUESTS),
 
     SESSION_NOT_FOUND("5501", "Upload session not found", HttpStatus.NOT_FOUND),
     UPLOAD_INCOMPLETE("5502", "Upload is incomplete", HttpStatus.BAD_REQUEST),

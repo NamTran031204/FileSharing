@@ -14,8 +14,17 @@ import org.example.filesharing.entities.dtos.folder.FolderTreeCreateResponseDTO;
 import org.example.filesharing.entities.dtos.folder.FolderTreeResponseDTO;
 import org.example.filesharing.entities.dtos.folder.FolderUpdateRequestDTO;
 import com.file.service.filesharing.core.entity.models.FolderEntity;
+import jakarta.servlet.http.HttpServletResponse;
+import org.example.filesharing.entities.dtos.folder.FolderDownloadCheckDTO;
+import org.example.filesharing.entities.dtos.folder.FolderDownloadRequestDTO;
+import org.example.filesharing.services.FolderDownloadService;
 import org.example.filesharing.services.FolderService;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.*;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("api/folder")
@@ -23,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 public class FolderController {
 
     private final FolderService folderService;
+    private final FolderDownloadService folderDownloadService;
 
     @PostMapping("/create-new")
     public CommonResponse<FolderEntity> createNewFolder(@RequestBody FolderCreateRequestDTO request) {
@@ -74,5 +84,26 @@ public class FolderController {
     public CommonResponse<String> deleteFolder(@PathVariable("folderId") String folderId) {
         folderService.deleteFolder(folderId);
         return CommonResponse.success("Folder permanently deleted");
+    }
+
+    @PostMapping("/download-zip/check")
+    public CommonResponse<FolderDownloadCheckDTO> checkFolderDownload(@RequestBody FolderDownloadRequestDTO request) {
+        return CommonResponse.success(folderDownloadService.check(request));
+    }
+
+    // ghi dong bo thang vao response: StreamingResponseBody chay async, bi async timeout cat luot tai dai.
+    // prepare kiem xong moi thu truoc khi cham vao response nen loi van tra JSON qua GlobalExceptionHandler
+    @GetMapping("/download-zip")
+    public void downloadFolderZip(@RequestParam("projectId") String projectId,
+                                  @RequestParam(value = "folderId", required = false) String folderId,
+                                  HttpServletResponse response) throws IOException {
+        try (FolderDownloadService.Prepared prepared = folderDownloadService.prepare(projectId, folderId)) {
+            response.setContentType("application/zip");
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                    .filename(prepared.plan().rootName() + ".zip", StandardCharsets.UTF_8)
+                    .build()
+                    .toString());
+            folderDownloadService.stream(prepared, response.getOutputStream());
+        }
     }
 }

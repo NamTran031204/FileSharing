@@ -1501,6 +1501,43 @@
         }
       }
     },
+    "/api/folder/download-zip/check" : {
+      "post" : {
+        "tags" : [ "folder-controller" ],
+        "operationId" : "checkFolderDownload",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FolderDownloadRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseFolderDownloadCheckDTO"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
     "/api/folder/create-tree" : {
       "post" : {
         "tags" : [ "folder-controller" ],
@@ -3958,6 +3995,41 @@
                 }
               }
             }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/folder/download-zip" : {
+      "get" : {
+        "tags" : [ "folder-controller" ],
+        "operationId" : "downloadFolderZip",
+        "parameters" : [ {
+          "name" : "projectId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "folderId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
           },
           "401" : {
             "description" : "Unauthorized - Invalid or missing JWT token"
@@ -6837,6 +6909,78 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/FolderListItemDTO"
+            }
+          }
+        }
+      },
+      "FolderDownloadRequestDTO" : {
+        "type" : "object",
+        "properties" : {
+          "projectId" : {
+            "type" : "string"
+          },
+          "folderId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CommonResponseFolderDownloadCheckDTO" : {
+        "type" : "object",
+        "properties" : {
+          "isSuccessful" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/FolderDownloadCheckDTO"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Entry" : {
+        "type" : "object",
+        "properties" : {
+          "path" : {
+            "type" : "string"
+          },
+          "directory" : {
+            "type" : "boolean"
+          },
+          "locked" : {
+            "type" : "boolean"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FolderDownloadCheckDTO" : {
+        "type" : "object",
+        "properties" : {
+          "rootName" : {
+            "type" : "string"
+          },
+          "fileCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "skippedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Entry"
             }
           }
         }

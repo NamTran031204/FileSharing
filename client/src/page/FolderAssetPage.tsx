@@ -8,6 +8,7 @@ import {
     ProcessingStatus,
     ProjectStatus,
     type FolderDetailDTO,
+    type FolderDownloadCheckDTO,
     type FolderEntity,
     type FolderListItemDTO,
     type PeopleResponseDTO,
@@ -37,6 +38,9 @@ import { useProjectActions } from '../components/project/useProjectActions.tsx';
 import ShareModal, { type ShareTarget } from '../components/share/ShareModal.tsx';
 import ProofSelectionsDrawer from '../components/proof/ProofSelectionsDrawer.tsx';
 import i18n from '../i18n';
+import { API_BASE } from '../api/baseApi';
+import FolderDownloadPreviewModal from '../components/folder/FolderDownloadPreviewModal.tsx';
+import { formatBytes } from '../service/folderDownloadTree.util';
 
 const resolveAssetType = (mimeType?: string): AssetType => {
     if (!mimeType) return 'doc';
@@ -44,18 +48,6 @@ const resolveAssetType = (mimeType?: string): AssetType => {
     if (mimeType === 'image/svg+xml') return 'svg';
     if (mimeType.startsWith('image/')) return 'image';
     return 'doc';
-};
-
-const formatBytes = (bytes?: number): string => {
-    if (!bytes || bytes === 0) return '—';
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let value = bytes;
-    let unitIndex = 0;
-    while (value >= 1024 && unitIndex < units.length - 1) {
-        value /= 1024;
-        unitIndex++;
-    }
-    return `${value.toFixed(1)} ${units[unitIndex]}`;
 };
 
 const formatDuration = (ms?: number): string | undefined => {
@@ -198,6 +190,9 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     }, [projectId, projectLoaded, isProjectMember, peopleFolderId, refreshKey]);
 
     const searchSkipRef = useRef(false);
+    // chan bam Tai lap khi dang kiem tra hoac dang mo hop xac nhan
+    const downloadBusyRef = useRef(false);
+    const [downloadPreview, setDownloadPreview] = useState<FolderDownloadCheckDTO | null>(null);
 
     useEffect(() => {
         if (!projectId) return;
@@ -407,6 +402,60 @@ const FolderAssetPage = observer(function FolderAssetPage() {
         setShareTarget(currentFolderId ? { type: 'folder', id: currentFolderId } : { type: 'project', id: projectId });
     };
 
+    // tai ca folder (hoac ca project o goc) dang zip: kiem truoc qua API roi de trinh duyet tu tai, khong giu zip trong RAM
+    const confirmDownload = () => {
+        if (!projectId) return;
+        const query = new URLSearchParams({ projectId });
+        if (currentFolderId) query.set('folderId', currentFolderId);
+        const link = document.createElement('a');
+        link.href = `${API_BASE}/folder/download-zip?${query.toString()}`;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setDownloadPreview(null);
+    };
+
+    const handleDownload = async () => {
+        if (!projectId || downloadBusyRef.current) return;
+        if (!folderStore.can(Action.DOWNLOAD)) {
+            uiUtils.showInfor(i18n.t('layout:folderAssetPage.downloadNoPermission'));
+            return;
+        }
+        downloadBusyRef.current = true;
+        let confirmOpened = false;
+        try {
+            const res = await FolderControllerService.check({ body: { projectId, folderId: currentFolderId } });
+            const info = res?.data;
+            if (!res?.isSuccessful || !info) {
+                throw new Error(res?.message ?? i18n.t('layout:folderAssetPage.downloadFailed'));
+            }
+            if (!info.fileCount) {
+                uiUtils.showInfor(i18n.t('layout:folderAssetPage.downloadEmpty'));
+                return;
+            }
+            setDownloadPreview(info);
+            confirmOpened = true;
+        } catch (error) {
+            uiUtils.showError(error instanceof Error ? error.message : i18n.t('layout:folderAssetPage.downloadFailed'));
+        } finally {
+            if (!confirmOpened) downloadBusyRef.current = false;
+        }
+    };
+
+    const downloadPreviewModal = (
+        <FolderDownloadPreviewModal
+            open={downloadPreview !== null}
+            info={downloadPreview}
+            onOk={confirmDownload}
+            onCancel={() => setDownloadPreview(null)}
+            afterClose={() => {
+                downloadBusyRef.current = false;
+            }}
+        />
+    );
+
     const contextBar = (
         <ContextActionBar
             title={currentFolderName}
@@ -416,7 +465,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             onBack={currentFolderId ? handleBackToParent : undefined}
             onShare={openShare}
             onTranslate={() => uiUtils.showInfor(i18n.t('layout:folderAssetPage.dichTenFileVaBinh'))}
-            onDownload={() => uiUtils.showInfor(i18n.t('layout:folderAssetPage.taiFolderDangZipChua'))}
+            onDownload={() => void handleDownload()}
             onCopyLink={handleCopyLink}
             onRefresh={handleRefresh}
             refreshLoading={isLoading}
@@ -612,6 +661,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
 
     return (
         <>
+            {downloadPreviewModal}
             <FolderAssetCommonCrudPage<FolderListItemDTO, AssetSummaryDto>
                 sidebarCollapsed
                 topBarSlot={contextBar}

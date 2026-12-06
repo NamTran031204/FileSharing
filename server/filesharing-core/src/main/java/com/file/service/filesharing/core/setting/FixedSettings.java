@@ -26,7 +26,8 @@ public record FixedSettings(App app, Auth auth, Upload upload, Download download
                          Duration gcInterval, Duration reconcileInterval) {
     }
 
-    public record Download(Duration urlTtlMin, Duration urlTtlMax) {
+    public record Download(Duration urlTtlMin, Duration urlTtlMax, int folderMaxFiles, DataSize folderMaxBytes,
+                           int folderMaxConcurrent) {
     }
 
     public record Proof(int maxNameLength, int maxNoteLength, int maxSubmitAssets, int maxPageSize,
@@ -65,7 +66,7 @@ public record FixedSettings(App app, Auth auth, Upload upload, Download download
             new Upload(DataSize.ofGigabytes(50), Duration.ofSeconds(900), 6, Duration.ofHours(24), 20, true,
                     Duration.ofDays(7), 20, Duration.ofHours(24), Duration.ofHours(48), Duration.ofSeconds(900),
                     Duration.ofHours(24)),
-            new Download(Duration.ofSeconds(900), Duration.ofHours(4)),
+            new Download(Duration.ofSeconds(900), Duration.ofHours(4), 10000, DataSize.ofGigabytes(50), 4),
             new Proof(100, 1000, 5000, 100, Duration.ofSeconds(3600)),
             new Dashboard(10, 50),
             new Retention(Duration.ofDays(30), Duration.ofHours(48)),
@@ -99,6 +100,9 @@ public record FixedSettings(App app, Auth auth, Upload upload, Download download
             case UPLOAD_RECONCILE_INTERVAL -> fmt(upload.reconcileInterval());
             case DOWNLOAD_URL_TTL_MIN -> fmt(download.urlTtlMin());
             case DOWNLOAD_URL_TTL_MAX -> fmt(download.urlTtlMax());
+            case DOWNLOAD_FOLDER_MAX_FILES -> String.valueOf(download.folderMaxFiles());
+            case DOWNLOAD_FOLDER_MAX_BYTES -> fmt(download.folderMaxBytes());
+            case DOWNLOAD_FOLDER_MAX_CONCURRENT -> String.valueOf(download.folderMaxConcurrent());
             case PROOF_MAX_NAME_LENGTH -> String.valueOf(proof.maxNameLength());
             case PROOF_MAX_NOTE_LENGTH -> String.valueOf(proof.maxNoteLength());
             case PROOF_MAX_SUBMIT_ASSETS -> String.valueOf(proof.maxSubmitAssets());

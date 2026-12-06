@@ -12,6 +12,10 @@ import {
   type PageResultFolderListItemDTO,
   type FolderListItemDTO,
   type AccessRole,
+  type FolderDownloadRequestDTO,
+  type CommonResponseFolderDownloadCheckDTO,
+  type FolderDownloadCheckDTO,
+  type Entry,
   type FolderTreeCreateRequestDTO,
   type FolderTreeNodeDTO,
   type CommonResponseFolderTreeCreateResponseDTO,
@@ -155,6 +159,28 @@ export class FolderControllerService {
   /**
    *
    */
+  static check(
+    params: {
+      /** requestBody */
+      body?: FolderDownloadRequestDTO;
+    } = {} as any,
+    options: IRequestOptions = {}
+  ): Promise<CommonResponseFolderDownloadCheckDTO> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/folder/download-zip/check';
+
+      const configs: IRequestConfig = getConfigs('post', 'application/json', url, options);
+
+      let data = params.body;
+
+      configs.data = data;
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
   static createTree(
     params: {
       /** requestBody */
@@ -230,6 +256,27 @@ export class FolderControllerService {
       url = url.replace('{folderId}', params['folderId'] + '');
 
       const configs: IRequestConfig = getConfigs('get', 'application/json', url, options);
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
+  static downloadZip(
+    params: {
+      /**  */
+      projectId: string;
+      /**  */
+      folderId?: string;
+    } = {} as any,
+    options: IRequestOptions = {}
+  ): Promise<any> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/folder/download-zip';
+
+      const configs: IRequestConfig = getConfigs('get', 'application/json', url, options);
+      configs.params = { projectId: params['projectId'], folderId: params['folderId'] };
 
       axios(configs, resolve, reject);
     });

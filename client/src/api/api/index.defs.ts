@@ -1507,6 +1507,59 @@ export interface PageResultFolderListItemDTO {
   data?: FolderListItemDTO[];
 }
 
+export interface FolderDownloadRequestDTO {
+  /**  */
+  projectId?: string;
+
+  /**  */
+  folderId?: string;
+}
+
+export interface CommonResponseFolderDownloadCheckDTO {
+  /**  */
+  isSuccessful?: boolean;
+
+  /**  */
+  data?: FolderDownloadCheckDTO;
+
+  /**  */
+  code?: string;
+
+  /**  */
+  message?: string;
+}
+
+export interface Entry {
+  /**  */
+  path?: string;
+
+  /**  */
+  directory?: boolean;
+
+  /**  */
+  locked?: boolean;
+
+  /**  */
+  size?: string;
+}
+
+export interface FolderDownloadCheckDTO {
+  /**  */
+  rootName?: string;
+
+  /**  */
+  fileCount?: number;
+
+  /**  */
+  totalBytes?: string;
+
+  /**  */
+  skippedCount?: number;
+
+  /**  */
+  entries?: Entry[];
+}
+
 export interface FolderTreeCreateRequestDTO {
   /**  */
   projectId?: string;

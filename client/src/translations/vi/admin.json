@@ -159,6 +159,18 @@
         "label": "Hạn tối đa liên kết tải xuống",
         "desc": "Thời hạn tối đa của URL tải xuống"
       },
+      "download_folder_max_files": {
+        "label": "Số file tối đa mỗi lượt tải folder",
+        "desc": "Số file tối đa trong một lượt tải folder dạng .zip"
+      },
+      "download_folder_max_bytes": {
+        "label": "Dung lượng tối đa mỗi lượt tải folder",
+        "desc": "Tổng dung lượng file tối đa trong một lượt tải folder dạng .zip"
+      },
+      "download_folder_max_concurrent": {
+        "label": "Số lượt tải folder đồng thời",
+        "desc": "Số lượt tải folder dạng .zip được stream cùng lúc trên server"
+      },
       "proof_max_name_length": {
         "label": "Độ dài tên tối đa",
         "desc": "Số ký tự tối đa của tên người gửi proof"
