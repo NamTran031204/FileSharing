@@ -9,6 +9,7 @@ import java.util.Optional;
 public interface FolderRepo extends MongoRepository<FolderEntity, String> {
     List<FolderEntity> findByProjectId(String projectId);
     Optional<FolderEntity> findByLinkToken(String token);
+    Optional<FolderEntity> findByLinkProofToken(String token);
     List<FolderEntity> findByParentFolderId(String parentFolderId);
     Optional<FolderEntity> findByProjectIdAndParentFolderIdAndFolderName(String projectId, String parentFolderId, String folderName);
     List<FolderEntity> findByAncestorIdsContaining(String ancestorId);

@@ -11,7 +11,7 @@ import {
 import dayjs from 'dayjs';
 import { ProjectControllerService } from '../../api/api/ProjectControllerService';
 import { AccessRole, Action, ProjectStatus, type ProjectDetailDTO } from '../../api/api/index.defs';
-import ShareModal from '../share/ShareModal.tsx';
+import AccessManageModal from '../share/AccessManageModal.tsx';
 import CreateProjectModal, { type CreateProjectFormValues } from './CreateProjectModal.tsx';
 import uiUtils from '../../utils/uiUtils.tsx';
 import i18n from '../../i18n';
@@ -195,7 +195,7 @@ export function useProjectActions({ project, onChanged, onLeft, onTrashed }: Use
                 <Input value={deleteName} onChange={(e) => setDeleteName(e.target.value)} />
             </Modal>
             {membersOpen && (
-                <ShareModal open type="project" id={projectId} onClose={() => setMembersOpen(false)} onChanged={onChanged} />
+                <AccessManageModal open type="project" id={projectId} onClose={() => setMembersOpen(false)} onChanged={onChanged} />
             )}
         </>
     ) : null;

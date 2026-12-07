@@ -281,4 +281,27 @@ class AccessQueryServiceImplTest {
     private static AccessGrant viaLink(String userId) {
         return AccessGrant.builder().userId(userId).viaLink(true).grantedAt(Instant.now()).build();
     }
+
+    @Test
+    void proofTokenOnlyForManageAccessAndLegacyFallsBackToSharedToken() {
+        folders.get("F1").getLink().setAllowProofSelection(true);
+        folders.get("F1").getLink().setProofToken("pt");
+        folders.get("F1").getLink().setProofExpiresAt(java.time.Instant.parse("2030-01-01T00:00:00Z"));
+        callerIs(ResourceRef.folder("F1"), ctx(AccessRole.OWNER, AccessContext.SourceType.OWNER));
+        PeopleResponseDTO asManager = service.getPeople("folder", "F1");
+        assertEquals("pt", asManager.getLink().getProofToken());
+        assertEquals(java.time.Instant.parse("2030-01-01T00:00:00Z"), asManager.getLink().getProofExpiresAt());
+
+        callerIs(ResourceRef.folder("F1"), ctx(AccessRole.COMMENTER, AccessContext.SourceType.FOLDER));
+        assertNull(service.getPeople("folder", "F1").getLink().getProofToken());
+
+        // link cu: dung chung token va han cua link xem khi dang bat chon anh
+        folders.get("F1").getLink().setProofToken(null);
+        callerIs(ResourceRef.folder("F1"), ctx(AccessRole.OWNER, AccessContext.SourceType.OWNER));
+        assertEquals("tk", service.getPeople("folder", "F1").getLink().getProofToken());
+
+        // link cu khong bat chon anh: chua co link chon anh
+        folders.get("F1").getLink().setAllowProofSelection(false);
+        assertNull(service.getPeople("folder", "F1").getLink().getProofToken());
+    }
 }

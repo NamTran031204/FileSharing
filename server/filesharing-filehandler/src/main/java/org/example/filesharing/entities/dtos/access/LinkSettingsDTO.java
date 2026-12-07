@@ -17,7 +17,12 @@ public class LinkSettingsDTO {
     private boolean enabled;
     private String token;
     private AccessRole role;
+    // khong con tac dung, tra gia tri da luu de tuong thich
+    @Deprecated
     private Boolean allowDownload;
     private Boolean allowProofSelection;
     private Instant expiresAt;
+    // link chon anh: token chi tra cho nguoi co MANAGE_ACCESS, han rieng
+    private String proofToken;
+    private Instant proofExpiresAt;
 }

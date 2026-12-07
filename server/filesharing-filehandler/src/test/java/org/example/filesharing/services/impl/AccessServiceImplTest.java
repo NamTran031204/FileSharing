@@ -373,6 +373,19 @@ class AccessServiceImplTest {
     }
 
     @Test
+    void myAccessReportsEffectiveViewersCanDownload() {
+        grant("F1", GUEST, AccessRole.COMMENTER);
+        // project dat Khong thi folder con chua dat hien Khong; folder dat Co rieng thi hien Co
+        project.setSettings(com.file.service.filesharing.core.entity.models.access.AccessSettings.builder()
+                .viewersCanDownload(false).build());
+        assertFalse(service.myAccess(ResourceRef.folder("F1a")).isViewersCanDownload());
+
+        folders.get("F1").setSettings(com.file.service.filesharing.core.entity.models.access.AccessSettings.builder()
+                .viewersCanDownload(true).build());
+        assertTrue(service.myAccess(ResourceRef.folder("F1a")).isViewersCanDownload());
+    }
+
+    @Test
     void myAccessWithoutRoleIsEmptyAndDoesNotThrow() {
         MyAccessDTO my = service.myAccess(ResourceRef.project(P));
 

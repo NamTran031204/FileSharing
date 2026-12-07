@@ -69,7 +69,6 @@
     "downloadOk": "Tải xuống",
     "downloadFailed": "Không thể chuẩn bị tải xuống",
     "diChuyenFolderChuaNoi": "Di chuyển folder — chưa nối API",
-    "quyenTruyCap": "Quyền truy cập",
     "luuTruFolderChuaNoi": "Lưu trữ folder — chưa nối API",
     "luaChonCuaKhach": "Lựa chọn của khách",
     "danhSachThanhVienCo": "Danh sách thành viên có quyền trên folder/project",
@@ -98,7 +97,9 @@
     "noAssetsMatchYourSearch": "Không có tài nguyên nào khớp tìm kiếm.",
     "noAssetsInThisFolder": "Folder này chưa có tài nguyên.",
     "project": "Dự án",
-    "projects": "Dự án"
+    "projects": "Dự án",
+    "quanLyQuyenTruyCap": "Quản lý quyền truy cập",
+    "chiaSeFolder": "Chia sẻ"
   },
   "projectMain": {
     "khongTheTaiDanhSach": "Không thể tải danh sách project",

@@ -260,16 +260,13 @@ class AccessResolverTest {
     }
 
     @Test
-    void downloadViaLinkNeedsAllowDownloadAndSetting() {
+    void downloadViaLinkFollowsSettingNotLinkAllowDownload() {
+        // co link allowDownload false van tai duoc khi gia tri tai hieu luc la co
         FolderEntity open = folder("f1", null, viaLink(USER));
-        open.setLink(link(AccessRole.VIEWER, true, null));
+        open.setLink(link(AccessRole.VIEWER, false, null));
         assertTrue(can(resolve(project(), List.of(open), USER, NOW), Action.DOWNLOAD));
 
-        FolderEntity noDownload = folder("f1", null, viaLink(USER));
-        noDownload.setLink(link(AccessRole.VIEWER, false, null));
-        assertFalse(can(resolve(project(), List.of(noDownload), USER, NOW), Action.DOWNLOAD));
-
-        // link allowDownload=true khong vuot duoc viewersCanDownload=false
+        // link allowDownload true khong vuot duoc viewersCanDownload=false
         FolderEntity blocked = vcd(folder("f1", null, viaLink(USER)), false);
         blocked.setLink(link(AccessRole.COMMENTER, true, null));
         assertFalse(can(resolve(project(), List.of(blocked), USER, NOW), Action.DOWNLOAD));

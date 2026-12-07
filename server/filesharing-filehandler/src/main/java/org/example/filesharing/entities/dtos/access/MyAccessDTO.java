@@ -25,6 +25,8 @@ public class MyAccessDTO {
     private AccessRole ownRole;
     private List<Action> capabilities;
     private List<AccessSourceDTO> sources;
+    // gia tri tai hieu luc tai tai nguyen (gan nhat tu folder len project), de giao dien hien dung cong tac
+    private boolean viewersCanDownload;
 
     public static MyAccessDTO from(AccessContext ctx) {
         return MyAccessDTO.builder()
@@ -34,6 +36,7 @@ public class MyAccessDTO {
                 .sources(ctx.sources().stream()
                         .map(s -> new AccessSourceDTO(s.type(), s.role(), s.folderId()))
                         .toList())
+                .viewersCanDownload(ctx.viewersCanDownload())
                 .build();
     }
 }

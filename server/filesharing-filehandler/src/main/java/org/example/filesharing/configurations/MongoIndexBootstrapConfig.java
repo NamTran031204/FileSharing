@@ -143,6 +143,9 @@ public class MongoIndexBootstrapConfig {
         ops.createIndex(new Index().on("grants.userId", Sort.Direction.ASC));
         ops.createIndex(new Index().on("link.token", Sort.Direction.ASC).unique()
                 .partial(PartialIndexFilter.of(new Document("link.token", new Document("$type", "string")))));
+        // token rieng cua link chon anh, cung quy tac nhu link.token
+        ops.createIndex(new Index().on("link.proofToken", Sort.Direction.ASC).unique()
+                .partial(PartialIndexFilter.of(new Document("link.proofToken", new Document("$type", "string")))));
     }
 
     // heartbeat 5s, TTL 60s: node chet bien mat sau khoang 60-120s (TTL monitor quet moi 60s)

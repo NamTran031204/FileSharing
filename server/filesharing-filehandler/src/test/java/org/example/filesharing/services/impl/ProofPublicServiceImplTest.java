@@ -172,4 +172,69 @@ class ProofPublicServiceImplTest {
         verify(notificationRepo).save(captor.capture());
         assertEquals(LINK_CREATOR, captor.getValue().getUserId());
     }
+
+    // ---------- token va han rieng cua link chon anh ----------
+
+    private void withOwnProofToken(String proofToken, Instant proofExpiresAt) {
+        folder.getLink().setToken("tok-xem");
+        folder.getLink().setProofToken(proofToken);
+        folder.getLink().setProofExpiresAt(proofExpiresAt);
+        when(folderRepo.findByLinkProofToken(proofToken)).thenAnswer(inv -> Optional.of(folder));
+        when(folderRepo.findByLinkToken("tok-xem")).thenAnswer(inv -> Optional.of(folder));
+    }
+
+    @Test
+    void ownProofTokenResolvesAndUsesProofExpiry() {
+        Instant proofExpiry = Instant.now().plus(2, ChronoUnit.DAYS);
+        withOwnProofToken("tok-anh", proofExpiry);
+        // han cua link xem da qua khong anh huong link chon anh
+        folder.getLink().setExpiresAt(Instant.now().minus(1, ChronoUnit.HOURS));
+
+        ProofLandingResponseDto landing = service.getLanding("tok-anh");
+
+        assertEquals("RAW noi bo", landing.getFolderName());
+        assertEquals(proofExpiry, landing.getShareExpiry());
+    }
+
+    @Test
+    void expiredProofExpiryIsLinkExpiredEvenWhenViewExpiryIsOpen() {
+        withOwnProofToken("tok-anh", Instant.now().minus(1, ChronoUnit.HOURS));
+        folder.getLink().setExpiresAt(null);
+
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.getLanding("tok-anh"));
+
+        assertEquals(ErrorCode.LINK_EXPIRED, e.getErrorCode());
+    }
+
+    @Test
+    void viewTokenIsInvalidForProofOnceOwnProofTokenExists() {
+        withOwnProofToken("tok-anh", null);
+
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.getLanding("tok-xem"));
+
+        assertEquals(ErrorCode.PROOF_LINK_INVALID, e.getErrorCode());
+    }
+
+    @Test
+    void ownProofTokenIsInvalidWhenProofSelectionOff() {
+        withOwnProofToken("tok-anh", null);
+        folder.getLink().setAllowProofSelection(false);
+
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.getLanding("tok-anh"));
+        assertEquals(ErrorCode.PROOF_LINK_INVALID, e.getErrorCode());
+
+        // tick lai: cung token, cung han, dung lai duoc
+        folder.getLink().setAllowProofSelection(true);
+        assertEquals("RAW noi bo", service.getLanding("tok-anh").getFolderName());
+    }
+
+    @Test
+    void legacyLinkKeepsWorkingOnSharedTokenWithLinkExpiry() {
+        // setUp: proofToken null, allowProofSelection true, token dung chung
+        Instant expiresAt = Instant.now().plus(1, ChronoUnit.DAYS);
+        folder.getLink().setExpiresAt(expiresAt);
+        folder.getLink().setProofExpiresAt(Instant.now().minus(1, ChronoUnit.DAYS));
+
+        assertEquals(expiresAt, service.getLanding(TOKEN).getShareExpiry());
+    }
 }

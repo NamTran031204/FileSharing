@@ -5499,13 +5499,20 @@
             "type" : "string"
           },
           "allowDownload" : {
-            "type" : "boolean"
+            "type" : "boolean",
+            "deprecated" : true
           },
           "allowProofSelection" : {
             "type" : "boolean"
           },
           "expiry" : {
             "$ref" : "#/components/schemas/ShareTokenTime"
+          },
+          "proofExpiry" : {
+            "$ref" : "#/components/schemas/ShareTokenTime"
+          },
+          "regenerateProof" : {
+            "type" : "boolean"
           },
           "regenerate" : {
             "type" : "boolean"
@@ -5550,12 +5557,20 @@
             "$ref" : "#/components/schemas/AccessRole"
           },
           "allowDownload" : {
-            "type" : "boolean"
+            "type" : "boolean",
+            "deprecated" : true
           },
           "allowProofSelection" : {
             "type" : "boolean"
           },
           "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "proofToken" : {
+            "type" : "string"
+          },
+          "proofExpiresAt" : {
             "type" : "string",
             "format" : "date-time"
           }
@@ -9604,6 +9619,9 @@
             "items" : {
               "$ref" : "#/components/schemas/AccessSourceDTO"
             }
+          },
+          "viewersCanDownload" : {
+            "type" : "boolean"
           }
         }
       },

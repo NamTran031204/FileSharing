@@ -93,7 +93,7 @@ public class ProofPublicServiceImpl implements ProofPublicService {
         return new ProofLandingResponseDto(
                 folder.getFolderName(),
                 mongoTemplate.count(buildImageQuery(folder.getFolderId()), AssetEntity.class),
-                folder.getLink().getExpiresAt());
+                proofExpiry(folder.getLink()));
     }
 
     @Override
@@ -235,12 +235,20 @@ public class ProofPublicServiceImpl implements ProofPublicService {
 
     // ---- link / session ----
 
-    // tim theo link.token; moi truong hop khong hop le tra cung PROOF_LINK_INVALID de khong lo thong tin, het han tra LINK_EXPIRED
+    // han cua link chon anh: han rieng khi co proofToken, link cu dung chung han link xem
+    private static Instant proofExpiry(LinkAccess link) {
+        return link.getProofToken() != null ? link.getProofExpiresAt() : link.getExpiresAt();
+    }
+
+    // tim theo link.proofToken (hoac link.token voi link cu); moi truong hop khong hop le tra cung PROOF_LINK_INVALID de khong lo thong tin, het han tra LINK_EXPIRED
     private FolderEntity resolveLink(String shareToken) {
         if (shareToken == null || shareToken.isBlank()) {
             throw new FileBusinessException(ErrorCode.PROOF_LINK_INVALID);
         }
-        FolderEntity folder = folderRepo.findByLinkToken(shareToken)
+        // token chon anh rieng truoc; link cu chua co proofToken thi dung chung link.token
+        FolderEntity folder = folderRepo.findByLinkProofToken(shareToken)
+                .or(() -> folderRepo.findByLinkToken(shareToken)
+                        .filter(f -> f.getLink() != null && f.getLink().getProofToken() == null))
                 .orElseThrow(() -> new FileBusinessException(ErrorCode.PROOF_LINK_INVALID));
         LinkAccess link = folder.getLink();
         // thung rac danh dau ca cay con (archiveFolder) nen chi can xet chinh folder
@@ -256,7 +264,8 @@ public class ProofPublicServiceImpl implements ProofPublicService {
             throw new FileBusinessException(ErrorCode.PROOF_LINK_INVALID);
         }
 
-        if (link.getExpiresAt() != null && !link.getExpiresAt().isAfter(Instant.now())) {
+        Instant expiresAt = proofExpiry(link);
+        if (expiresAt != null && !expiresAt.isAfter(Instant.now())) {
             throw new FileBusinessException(ErrorCode.LINK_EXPIRED);
         }
         return folder;

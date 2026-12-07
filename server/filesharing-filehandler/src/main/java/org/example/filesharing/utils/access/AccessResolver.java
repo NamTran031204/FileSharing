@@ -98,9 +98,8 @@ public final class AccessResolver {
             return false;
         }
         if (action == Action.DOWNLOAD) {
-            return atLeast(ctx.own(), AccessRole.EDITOR)
-                    || (ctx.own() != null && ctx.viewersCanDownload())
-                    || (ctx.link() != null && linkAllowsDownload(ctx.linkNode()) && ctx.viewersCanDownload());
+            // role da khac null o tren (own hoac link), nen chi con cong tac tai hieu luc
+            return atLeast(ctx.own(), AccessRole.EDITOR) || ctx.viewersCanDownload();
         }
         return atLeast(action.ownOnly() ? ctx.own() : ctx.role(), action.minRole());
     }
@@ -203,11 +202,6 @@ public final class AccessResolver {
     public static boolean linkUsable(LinkAccess link, Instant now) {
         return link != null && link.getRole() != null
                 && (link.getExpiresAt() == null || now.isBefore(link.getExpiresAt()));
-    }
-
-    private static boolean linkAllowsDownload(FolderEntity linkNode) {
-        return linkNode != null && linkNode.getLink() != null
-                && Boolean.TRUE.equals(linkNode.getLink().getAllowDownload());
     }
 
     // gia tri khac null gan nhat tu folder dich di len, cuoi cung la project; mac dinh true

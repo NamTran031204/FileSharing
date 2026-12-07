@@ -205,12 +205,35 @@ public class AccessGrantServiceImpl implements AccessGrantService {
         Instant expiresAt = request.getExpiry() != null
                 ? ProofTokenUtils.resolveExpiry(request.getExpiry(), now)
                 : old != null ? old.getExpiresAt() : null;
+
+        // vai tro null (chi chon anh) luon bat chon anh; vai tro khac theo yeu cau
+        boolean allowProof = role == null || Boolean.TRUE.equals(request.getAllowProofSelection());
+
+        // link chon anh co token va han rieng. Link cu dung chung token xem: neu dang bat chon anh thi ghim token cu
+        // lam proofToken (va han cu) de link chon anh dang phat hanh khong chet khi doi token xem
+        String proofToken = old == null ? null : old.getProofToken();
+        Instant oldProofExpiry = old == null ? null : old.getProofExpiresAt();
+        if (proofToken == null && old != null && StringUtils.isNotNullOrBlank(old.getToken())
+                && Boolean.TRUE.equals(old.getAllowProofSelection())) {
+            proofToken = old.getToken();
+            oldProofExpiry = old.getExpiresAt();
+        }
+        boolean newProofToken = StringUtils.isNullOrBlank(proofToken) || Boolean.TRUE.equals(request.getRegenerateProof());
+        if (newProofToken) {
+            proofToken = ProofTokenUtils.generateToken();
+        }
+        // proofExpiry null = giu han chon anh hien tai (token moi thi khong han khi chua tung co)
+        Instant proofExpiresAt = request.getProofExpiry() != null
+                ? ProofTokenUtils.resolveExpiry(request.getProofExpiry(), now)
+                : oldProofExpiry;
+
         LinkAccess link = LinkAccess.builder()
                 .token(newToken ? ProofTokenUtils.generateToken() : old.getToken())
                 .role(role)
-                .allowDownload(Boolean.TRUE.equals(request.getAllowDownload()))
-                .allowProofSelection(Boolean.TRUE.equals(request.getAllowProofSelection()))
+                .allowProofSelection(allowProof)
                 .expiresAt(expiresAt)
+                .proofToken(proofToken)
+                .proofExpiresAt(proofExpiresAt)
                 .createdBy(newToken ? me : old.getCreatedBy())
                 .createdAt(newToken ? now : old.getCreatedAt())
                 .build();
@@ -222,16 +245,18 @@ public class AccessGrantServiceImpl implements AccessGrantService {
         }
         write(FolderEntity.class, ref.id(), null, update);
         audit(ref, AuditAction.SHARE, "linkEnabled", true, "role", role == null ? null : role.name(),
-                "allowDownload", link.getAllowDownload(), "allowProofSelection", link.getAllowProofSelection(),
-                "regenerated", newToken);
+                "allowProofSelection", link.getAllowProofSelection(),
+                "regenerated", newToken, "proofRegenerated", newProofToken);
 
         return LinkSettingsDTO.builder()
                 .enabled(true)
                 .token(link.getToken())
                 .role(role)
-                .allowDownload(link.getAllowDownload())
+                .allowDownload(old == null ? null : old.getAllowDownload())
                 .allowProofSelection(link.getAllowProofSelection())
                 .expiresAt(expiresAt)
+                .proofToken(proofToken)
+                .proofExpiresAt(proofExpiresAt)
                 .build();
     }
 

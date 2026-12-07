@@ -434,6 +434,12 @@ export interface LinkRequestDTO {
   expiry?: ShareTokenTime;
 
   /**  */
+  proofExpiry?: ShareTokenTime;
+
+  /**  */
+  regenerateProof?: boolean;
+
+  /**  */
   regenerate?: boolean;
 }
 
@@ -469,6 +475,12 @@ export interface LinkSettingsDTO {
 
   /**  */
   expiresAt?: Date;
+
+  /**  */
+  proofToken?: string;
+
+  /**  */
+  proofExpiresAt?: Date;
 }
 
 export interface PartUrlBatchRequestDto {
@@ -3546,6 +3558,9 @@ export interface MyAccessDTO {
 
   /**  */
   sources?: AccessSourceDTO[];
+
+  /**  */
+  viewersCanDownload?: boolean;
 }
 
 export interface ProjectDetailDTO {

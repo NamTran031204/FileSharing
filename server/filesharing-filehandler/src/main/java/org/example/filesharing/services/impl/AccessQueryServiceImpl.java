@@ -224,6 +224,10 @@ public class AccessQueryServiceImpl implements AccessQueryService {
         if (link == null) {
             return null;
         }
+        // link cu (chua co proofToken) dung chung token va han cua link xem, chi khi dang bat chon anh
+        boolean legacy = link.getProofToken() == null;
+        boolean proofOn = Boolean.TRUE.equals(link.getAllowProofSelection());
+        String proofToken = legacy ? (proofOn ? link.getToken() : null) : link.getProofToken();
         return LinkSettingsDTO.builder()
                 .enabled(true)
                 .token(canManage ? link.getToken() : null)
@@ -231,6 +235,8 @@ public class AccessQueryServiceImpl implements AccessQueryService {
                 .allowDownload(link.getAllowDownload())
                 .allowProofSelection(link.getAllowProofSelection())
                 .expiresAt(link.getExpiresAt())
+                .proofToken(canManage ? proofToken : null)
+                .proofExpiresAt(legacy ? (proofOn ? link.getExpiresAt() : null) : link.getProofExpiresAt())
                 .build();
     }
 

@@ -1,4 +1,4 @@
-import { CloudUploadOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
+import { CloudUploadOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, ShareAltOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Modal, Select, Tag } from 'antd';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +35,8 @@ import { FolderControllerService } from '../api/api/FolderControllerService';
 import { ProjectControllerService } from '../api/api/ProjectControllerService';
 import { AccessControllerService } from '../api/api/AccessControllerService';
 import { useProjectActions } from '../components/project/useProjectActions.tsx';
-import ShareModal, { type ShareTarget } from '../components/share/ShareModal.tsx';
+import AccessManageModal from '../components/share/AccessManageModal.tsx';
+import FolderShareModal from '../components/share/FolderShareModal.tsx';
 import ProofSelectionsDrawer from '../components/proof/ProofSelectionsDrawer.tsx';
 import i18n from '../i18n';
 import { API_BASE } from '../api/baseApi';
@@ -122,7 +123,8 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     const [filterStatus, setFilterStatus] = useState<string>('all');
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [insightCollapsed, setInsightCollapsed] = useState(true);
-    const [shareTarget, setShareTarget] = useState<{ type: ShareTarget; id: string } | null>(null);
+    // manage: quan ly thanh vien/quyen (project hoac folder); share: link va quyen tai cua folder
+    const [accessModal, setAccessModal] = useState<{ kind: 'manage'; type: 'project' | 'folder'; id: string } | { kind: 'share'; id: string } | null>(null);
     const [proofSelectionsOpen, setProofSelectionsOpen] = useState(false);
     // folder hien tai de lay myAccess (folderStore.folders chi chua folder con)
     const [currentFolder, setCurrentFolder] = useState<FolderDetailDTO | null>(null);
@@ -395,11 +397,14 @@ const FolderAssetPage = observer(function FolderAssetPage() {
 
     const openShare = () => {
         if (!projectId) return;
-        if (!folderStore.can(Action.VIEW_PEOPLE)) {
+        // trong folder: modal Chia se (link) can MANAGE_ACCESS; o goc project khong co link nen mo quan ly thanh vien
+        if (!folderStore.can(currentFolderId ? Action.MANAGE_ACCESS : Action.VIEW_PEOPLE)) {
             uiUtils.showInfor(i18n.t('access:shareModal.noPermission'));
             return;
         }
-        setShareTarget(currentFolderId ? { type: 'folder', id: currentFolderId } : { type: 'project', id: projectId });
+        setAccessModal(currentFolderId
+            ? { kind: 'share', id: currentFolderId }
+            : { kind: 'manage', type: 'project', id: projectId });
     };
 
     // tai ca folder (hoac ca project o goc) dang zip: kiem truoc qua API roi de trinh duyet tu tai, khong giu zip trong RAM
@@ -484,11 +489,18 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                         folderStore.openEditFolderModal(currentFolderId);
                     },
                 },
+                ...(currentFolderId && folderStore.can(Action.VIEW_PEOPLE)
+                    ? [{
+                        key: 'manageAccess',
+                        label: i18n.t('layout:folderAssetPage.quanLyQuyenTruyCap'),
+                        onClick: () => setAccessModal({ kind: 'manage', type: 'folder', id: currentFolderId }),
+                    }]
+                    : []),
                 ...(currentFolderId && folderStore.can(Action.MANAGE_ACCESS)
                     ? [{
-                        key: 'visibility',
-                        label: i18n.t('layout:folderAssetPage.quyenTruyCap'),
-                        onClick: () => setShareTarget({ type: 'folder', id: currentFolderId }),
+                        key: 'share',
+                        label: i18n.t('layout:folderAssetPage.chiaSeFolder'),
+                        onClick: () => setAccessModal({ kind: 'share', id: currentFolderId }),
                     }]
                     : []),
                 { type: 'divider' },
@@ -527,12 +539,21 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     // permission la ten capability; quyen o folder con khong thap hon vi tri dang mo (ke thua chi cong)
     const folderActions: ActionDropdownItem<FolderListItemDTO>[] = [
         {
-            title: 'visibility',
-            titleCustom: i18n.t('layout:folderAssetPage.quyenTruyCap'),
+            title: 'manageAccess',
+            titleCustom: i18n.t('layout:folderAssetPage.quanLyQuyenTruyCap'),
             icon: <SafetyOutlined className="text-base" />,
+            permission: Action.VIEW_PEOPLE,
+            onClick: (record?: FolderListItemDTO) => {
+                if (record?.folderId) setAccessModal({ kind: 'manage', type: 'folder', id: record.folderId });
+            },
+        },
+        {
+            title: 'share',
+            titleCustom: i18n.t('layout:folderAssetPage.chiaSeFolder'),
+            icon: <ShareAltOutlined className="text-base" />,
             permission: Action.MANAGE_ACCESS,
             onClick: (record?: FolderListItemDTO) => {
-                if (record?.folderId) setShareTarget({ type: 'folder', id: record.folderId });
+                if (record?.folderId) setAccessModal({ kind: 'share', id: record.folderId });
             },
         },
         {
@@ -750,13 +771,21 @@ const FolderAssetPage = observer(function FolderAssetPage() {
 
             {projectActions.modals}
 
-            {shareTarget && (
-                <ShareModal
+            {accessModal?.kind === 'manage' && (
+                <AccessManageModal
                     open
-                    type={shareTarget.type}
-                    id={shareTarget.id}
-                    onClose={() => setShareTarget(null)}
+                    type={accessModal.type}
+                    id={accessModal.id}
+                    onClose={() => setAccessModal(null)}
                     onChanged={handleAccessChanged}
+                />
+            )}
+            {accessModal?.kind === 'share' && (
+                <FolderShareModal
+                    open
+                    folderId={accessModal.id}
+                    onClose={() => setAccessModal(null)}
+                    onSaved={handleAccessChanged}
                 />
             )}
 

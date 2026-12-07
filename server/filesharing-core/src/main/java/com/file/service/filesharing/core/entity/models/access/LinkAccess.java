@@ -24,6 +24,11 @@ public class LinkAccess {
     private Boolean allowProofSelection;
     // null = khong het han
     private Instant expiresAt;
+    // token rieng cua link chon anh; null = link cu, dung chung link.token va expiresAt
+    @JsonIgnore
+    private String proofToken;
+    // han rieng cua link chon anh, chi co nghia khi proofToken khac null; null = khong het han
+    private Instant proofExpiresAt;
     private String createdBy;
     private Instant createdAt;
 }

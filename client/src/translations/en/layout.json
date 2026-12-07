@@ -69,7 +69,6 @@
     "downloadOk": "Download",
     "downloadFailed": "Could not prepare the download",
     "diChuyenFolderChuaNoi": "Move folder — API not connected yet",
-    "quyenTruyCap": "Access",
     "luuTruFolderChuaNoi": "Archive folder — API not connected yet",
     "luaChonCuaKhach": "Client selections",
     "danhSachThanhVienCo": "Members with access to this folder/project",
@@ -98,7 +97,9 @@
     "noAssetsMatchYourSearch": "No assets match your search.",
     "noAssetsInThisFolder": "No assets in this folder.",
     "project": "Project",
-    "projects": "Projects"
+    "projects": "Projects",
+    "quanLyQuyenTruyCap": "Manage access",
+    "chiaSeFolder": "Share"
   },
   "projectMain": {
     "khongTheTaiDanhSach": "Unable to load the project list",

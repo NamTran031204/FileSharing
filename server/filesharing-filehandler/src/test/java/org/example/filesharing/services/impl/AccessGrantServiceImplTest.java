@@ -48,6 +48,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -407,6 +408,23 @@ class AccessGrantServiceImplTest {
         return new AccessContext(own, null, own, null, true, status, false, List.of());
     }
 
+    private static final String PROOF_TOKEN = "tok-proof-rieng";
+
+    // link da co token chon anh rieng (sau khi luu bang code moi)
+    private FolderEntity linkedFolderWithProof(AccessRole linkRole, boolean allowProof) {
+        FolderEntity f = linkedFolder(linkRole, null);
+        f.getLink().setAllowProofSelection(allowProof);
+        f.getLink().setProofToken(PROOF_TOKEN);
+        f.getLink().setProofExpiresAt(Instant.now().plus(3, ChronoUnit.DAYS));
+        return f;
+    }
+
+    private LinkAccess savedLink() {
+        ArgumentCaptor<Update> update = ArgumentCaptor.forClass(Update.class);
+        verify(mongoTemplate).updateFirst(any(Query.class), update.capture(), eq(FolderEntity.class));
+        return (LinkAccess) ((Document) update.getValue().getUpdateObject().get("$set")).get("link");
+    }
+
     private static LinkRequestDTO link(Boolean enabled, String role, Boolean regenerate) {
         LinkRequestDTO dto = new LinkRequestDTO();
         dto.setEnabled(enabled);
@@ -558,5 +576,133 @@ class AccessGrantServiceImplTest {
         ArgumentCaptor<Update> update = ArgumentCaptor.forClass(Update.class);
         verify(mongoTemplate).updateFirst(any(Query.class), update.capture(), eq(FolderEntity.class));
         assertNull(update.getValue().getUpdateObject().get("$pull"));
+    }
+
+    // ---------- link chon anh rieng ----------
+
+    @Test
+    void regenerateViewKeepsProofTokenAndRegenerateProofKeepsViewToken() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(linkedFolderWithProof(AccessRole.VIEWER, true)));
+        LinkRequestDTO viewReq = link(true, "VIEWER", true);
+        viewReq.setAllowProofSelection(true);
+
+        service.updateLink(F1, viewReq);
+
+        LinkAccess saved = savedLink();
+        assertNotEquals(TOKEN, saved.getToken());
+        assertEquals(PROOF_TOKEN, saved.getProofToken());
+    }
+
+    @Test
+    void regenerateProofIssuesNewProofTokenWithoutPullingViaLink() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(linkedFolderWithProof(AccessRole.VIEWER, true)));
+        LinkRequestDTO req = link(true, "VIEWER", null);
+        req.setAllowProofSelection(true);
+        req.setRegenerateProof(true);
+
+        LinkSettingsDTO res = service.updateLink(F1, req);
+
+        ArgumentCaptor<Update> update = ArgumentCaptor.forClass(Update.class);
+        verify(mongoTemplate).updateFirst(any(Query.class), update.capture(), eq(FolderEntity.class));
+        Document u = update.getValue().getUpdateObject();
+        LinkAccess saved = (LinkAccess) ((Document) u.get("$set")).get("link");
+        assertEquals(TOKEN, saved.getToken());
+        assertNotEquals(PROOF_TOKEN, saved.getProofToken());
+        assertEquals(43, saved.getProofToken().length());
+        assertEquals(saved.getProofToken(), res.getProofToken());
+        assertNull(u.get("$pull"));
+    }
+
+    @Test
+    void roleNullForcesAllowProofSelection() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(linkedFolder(AccessRole.VIEWER, null)));
+        LinkRequestDTO req = link(true, null, null);
+        req.setAllowProofSelection(false);
+
+        service.updateLink(F1, req);
+
+        assertEquals(Boolean.TRUE, savedLink().getAllowProofSelection());
+        assertNull(savedLink().getRole());
+    }
+
+    @Test
+    void legacySharedTokenIsPinnedAsProofTokenWithOldExpiry() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        Instant legacyExpiry = Instant.now().plus(5, ChronoUnit.DAYS);
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(linkedFolder(AccessRole.VIEWER, legacyExpiry)));
+        LinkRequestDTO req = link(true, "VIEWER", true);
+        req.setAllowProofSelection(true);
+
+        service.updateLink(F1, req);
+
+        LinkAccess saved = savedLink();
+        assertNotEquals(TOKEN, saved.getToken());
+        assertEquals(TOKEN, saved.getProofToken());
+        assertEquals(legacyExpiry, saved.getProofExpiresAt());
+    }
+
+    @Test
+    void legacyLinkWithoutProofGetsFreshProofTokenAndKeepsProofExpiryUnlimited() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        FolderEntity f = linkedFolder(AccessRole.VIEWER, null);
+        f.getLink().setAllowProofSelection(false);
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(f));
+
+        service.updateLink(F1, link(true, "VIEWER", null));
+
+        LinkAccess saved = savedLink();
+        assertEquals(TOKEN, saved.getToken());
+        assertNotEquals(TOKEN, saved.getProofToken());
+        assertNull(saved.getProofExpiresAt());
+        assertEquals(Boolean.FALSE, saved.getAllowProofSelection());
+    }
+
+    @Test
+    void untickProofKeepsProofTokenAndExpiry() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        FolderEntity f = linkedFolderWithProof(AccessRole.VIEWER, true);
+        Instant proofExpiry = f.getLink().getProofExpiresAt();
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(f));
+        LinkRequestDTO req = link(true, "VIEWER", null);
+        req.setAllowProofSelection(false);
+
+        service.updateLink(F1, req);
+
+        LinkAccess saved = savedLink();
+        assertEquals(Boolean.FALSE, saved.getAllowProofSelection());
+        assertEquals(PROOF_TOKEN, saved.getProofToken());
+        assertEquals(proofExpiry, saved.getProofExpiresAt());
+    }
+
+    @Test
+    void proofExpiryAndViewExpiryAreIndependent() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        FolderEntity f = linkedFolderWithProof(AccessRole.VIEWER, true);
+        Instant proofExpiry = f.getLink().getProofExpiresAt();
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(f));
+        LinkRequestDTO req = link(true, "VIEWER", null);
+        req.setAllowProofSelection(true);
+        req.setExpiry(com.file.service.filesharing.core.enums.ShareTokenTime.ONE_DAY);
+
+        service.updateLink(F1, req);
+
+        LinkAccess saved = savedLink();
+        assertNotNull(saved.getExpiresAt());
+        assertEquals(proofExpiry, saved.getProofExpiresAt());
+    }
+
+    @Test
+    void allowDownloadInRequestIsIgnored() {
+        callerHas(ResourceRef.folder(F1), AccessRole.MANAGER);
+        when(folderRepo.findById(F1)).thenReturn(Optional.of(linkedFolder(AccessRole.VIEWER, null)));
+        LinkRequestDTO req = link(true, "VIEWER", null);
+        req.setAllowDownload(true);
+
+        service.updateLink(F1, req);
+
+        assertNull(savedLink().getAllowDownload());
     }
 }
