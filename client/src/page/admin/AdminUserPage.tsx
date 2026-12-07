@@ -15,6 +15,7 @@ import {adminApi, adminCall} from '../../api/adminApiResource';
 import {ADMIN_PER} from '../../components/core/layout/sidebarMenu';
 import {useStore} from '../../store';
 import uiUtils from '../../utils/uiUtils';
+import {SearchFilterText} from '@plugin-core/form/search/SearchFilterText';
 import AdminLayout from './AdminLayout.tsx';
 import {formatBytes, formatDateTime} from './adminFormat';
 
@@ -185,12 +186,7 @@ const AdminUserPage = observer(() => {
 
     const searchFields = (
         <>
-            <Col xs={24} md={8}>
-                <Form.Item name="searchText" label={t('user.searchText')}>
-                    <Input allowClear placeholder={t('user.searchPlaceholder')}/>
-                </Form.Item>
-            </Col>
-            <Col xs={12} md={4}>
+            <Col xs={24} sm={8} lg={4}>
                 <Form.Item name="adminSide" label={t('user.side')}>
                     <Select allowClear options={[
                         {value: false, label: t('user.sideUser')},
@@ -198,7 +194,7 @@ const AdminUserPage = observer(() => {
                     ]}/>
                 </Form.Item>
             </Col>
-            <Col xs={12} md={4}>
+            <Col xs={24} sm={8} lg={4}>
                 <Form.Item name="enabled" label={t('user.status')}>
                     <Select allowClear options={[
                         {value: true, label: t('user.enabled')},
@@ -206,15 +202,13 @@ const AdminUserPage = observer(() => {
                     ]}/>
                 </Form.Item>
             </Col>
-            <Col xs={12} md={4}>
+            <Col xs={24} sm={8} lg={4}>
                 <Form.Item name="provider" label={t('user.provider')}>
                     <Select allowClear options={Object.values(AuthProvider).map((p) => ({value: p, label: p}))}/>
                 </Form.Item>
             </Col>
-            <Col xs={12} md={4} className="flex items-end">
-                <Form.Item>
-                    <Button type="primary" htmlType="submit">{t('common.search')}</Button>
-                </Form.Item>
+            <Col xs={24} lg={12}>
+                <SearchFilterText name="searchText" placeHolder="adminUser"/>
             </Col>
         </>
     );

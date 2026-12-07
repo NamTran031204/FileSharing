@@ -8,6 +8,8 @@
     "common": "Enter keyword to search (F3)",
     "crudDemo": "Search by code/name",
     "adminUser": "Search by email or display name",
+    "adminRole": "Search by role code or name",
+    "adminTemplate": "Search by template code or name",
     "adminJob": "Search by jobId or workerId"
   }
 }

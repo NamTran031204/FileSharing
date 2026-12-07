@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {observer} from 'mobx-react-lite';
 import {useStore} from '../../store';
-import {Button, Col, Form, Input, Modal, Segmented, Space, Tag} from 'antd';
+import {Button, Col, Input, Modal, Segmented, Space, Tag} from 'antd';
 import {useTableStore} from '@plugin-core/table/paged/hooks/useTableStore';
 import {PagedTable} from '@plugin-core/table/paged';
 import {PageLayoutWithTable} from '@plugin-core/table/paged/components/PageLayoutWithTable';
@@ -11,6 +11,7 @@ import type {ITableAction} from '@plugin-core/table/cells/TableActionCell';
 import type {AdminEmailTemplateDto, AdminEmailTemplateRowDto} from '../../api/api/index.defs';
 import {adminApi, adminCall} from '../../api/adminApiResource';
 import uiUtils from '../../utils/uiUtils';
+import {SearchFilterText} from '@plugin-core/form/search/SearchFilterText';
 import AdminLayout from './AdminLayout.tsx';
 import {checkPermissionUser} from '@plugin-core/auth/utils/auth.utils';
 import {useSessionStore} from '@plugin-core/shared/store/useSessionStore';
@@ -134,18 +135,9 @@ const AdminEmailTemplatePage = observer(() => {
     );
 
     const searchFields = (
-        <>
-            <Col xs={24} md={8}>
-                <Form.Item name="searchText" label={t('template.searchText')}>
-                    <Input allowClear placeholder={t('template.searchPlaceholder')}/>
-                </Form.Item>
-            </Col>
-            <Col xs={12} md={4} className="flex items-end">
-                <Form.Item>
-                    <Button type="primary" htmlType="submit">{t('common.search')}</Button>
-                </Form.Item>
-            </Col>
-        </>
+        <Col span={24}>
+            <SearchFilterText name="searchText" placeHolder="adminTemplate"/>
+        </Col>
     );
 
     return (

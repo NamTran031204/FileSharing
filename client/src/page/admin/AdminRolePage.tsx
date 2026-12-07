@@ -14,6 +14,7 @@ import type {AdminRoleRowDto, AdminUserRowDto} from '../../api/api/index.defs';
 import {adminApi, adminCall} from '../../api/adminApiResource';
 import {ADMIN_PER} from '../../components/core/layout/sidebarMenu';
 import uiUtils from '../../utils/uiUtils';
+import {SearchFilterText} from '@plugin-core/form/search/SearchFilterText';
 import AdminLayout from './AdminLayout.tsx';
 
 type Mode = 'create' | 'edit' | 'view';
@@ -97,18 +98,9 @@ const AdminRolePage = observer(() => {
     );
 
     const searchFields = (
-        <>
-            <Col xs={24} md={8}>
-                <Form.Item name="searchText" label={t('role.searchText')}>
-                    <Input allowClear placeholder={t('role.searchPlaceholder')}/>
-                </Form.Item>
-            </Col>
-            <Col xs={12} md={4} className="flex items-end">
-                <Form.Item>
-                    <Button type="primary" htmlType="submit">{t('common.search')}</Button>
-                </Form.Item>
-            </Col>
-        </>
+        <Col span={24}>
+            <SearchFilterText name="searchText" placeHolder="adminRole"/>
+        </Col>
     );
 
     return (

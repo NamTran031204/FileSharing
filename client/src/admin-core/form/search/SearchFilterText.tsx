@@ -19,6 +19,8 @@ export interface ISearchFilterTextProps extends ISearchProp {
     ignoreAutoFocus?: boolean;
     placeHolder?: string;
     labelFilter?: string;
+    /** field cua form, mac dinh "filter" */
+    name?: string;
     iconSearchCustom?: React.ReactNode;
 }
 
@@ -32,6 +34,7 @@ export const SearchFilterText: React.FC<ISearchFilterTextProps> = (props) => {
         onSubmit,
         ignoreAutoFocus = false,
         labelFilter,
+        name = "filter",
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- giữ nguyên mã gốc wifi-webapp (PORTING.md)
         ...rest
     } = props;
@@ -118,7 +121,7 @@ export const SearchFilterText: React.FC<ISearchFilterTextProps> = (props) => {
                     <FloatLabel label={filterLabel}>
                         <Space.Compact style={{width: '100%'}}>
                             <Tooltip placement="topLeft" title={searchPlaceholder}>
-                                <Form.Item name="filter" className="flex-auto">
+                                <Form.Item name={name} className="flex-auto">
                                     <Input ref={inputRef}
                                            prefix={<IconsaxSearchNormal style={{fontSize: 20, color: 'var(--vtt-text-secondary)'}}/>}
                                            placeholder={searchPlaceholder}

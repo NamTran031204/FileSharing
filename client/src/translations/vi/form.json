@@ -8,6 +8,8 @@
     "common": "Nhập từ khóa để tìm kiếm (F3)",
     "crudDemo": "Tìm theo mã/tên",
     "adminUser": "Tìm theo email hoặc tên hiển thị",
+    "adminRole": "Tìm theo mã hoặc tên nhóm quyền",
+    "adminTemplate": "Tìm theo mã hoặc tên mẫu email",
     "adminJob": "Tìm theo jobId hoặc workerId"
   }
 }

@@ -1,0 +1,68 @@
+// Port tu wifi-webapp plugin-core/shared/theme/layout.scss, doi sang token mau cua du an.
+.ord-page-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ord-container-box {
+  background: var(--color-card);
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.ord-search-panel {
+  --vtt-control-height: 40px;
+  --vtt-control-radius: 8px;
+
+  .ant-input-affix-wrapper,
+  .ant-select:not(.ant-select-multiple),
+  .ant-btn {
+    height: var(--vtt-control-height);
+  }
+
+  .ant-input-affix-wrapper > input.ant-input {
+    height: auto;
+    min-height: 0;
+  }
+
+  // form.scss ep row-gap 16px cho moi .ant-row, ke ca Form.Item -> nhan bi roi khoi o nhap
+  .ant-form-item-row.ant-row {
+    row-gap: 0 !important;
+  }
+
+  .float-label,
+  .ant-form-item {
+    margin-bottom: 0 !important;
+  }
+
+  .ord-search-row {
+    align-items: flex-end;
+    margin-inline: 0 !important;
+    row-gap: 16px;
+  }
+
+  .ord-search-keyword {
+    width: 100%;
+    min-width: 0;
+    gap: 16px;
+    align-items: flex-end;
+  }
+
+  .ord-search-keyword > .ant-col:first-child {
+    min-width: 0;
+  }
+
+  .btn-other {
+    background: var(--color-background);
+    border-color: transparent;
+  }
+
+  .search-btn {
+    width: var(--vtt-control-height);
+  }
+}
+
+.ord-top-action-item {
+  margin-inline-start: 12px !important;
+}

@@ -3,6 +3,8 @@ import {Form, type FormInstance, type FormProps, Row} from 'antd';
 import type {StoreApi, UseBoundStore} from 'zustand';
 import {type TableStoredState} from "../hooks/useTableStoreFactory";
 import {useTableSearchForm} from "../hooks/useTableSearchForm";
+import "../../../form/form.scss";
+import "./styles/search-panel.scss";
 
 export interface TableSearchFormProps extends FormProps {
     tableStore: UseBoundStore<StoreApi<TableStoredState>>;
