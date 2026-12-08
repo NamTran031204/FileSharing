@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @theme {
+  /* Mot font duy nhat cho toan app (cung loai voi wifi), mono cung tro ve font nay */
+  --font-sans: 'Inter Variable', Inter, Arial, sans-serif;
+  --font-mono: var(--font-sans);
+
   /* Design System Tokens */
   --color-background: hsl(240 10% 96%);      /* #F3F2F7 - Main application canvas */
   --color-card: hsl(0 0% 100%);              /* #FFFFFF - Sidebar panels, cards */
@@ -26,6 +30,16 @@
   --color-canvas: hsl(252 47% 13%);          /* #171130 - nền canvas review */
   --color-canvas-elevated: hsl(252 40% 18%); /* toolbar/capsule nổi trên canvas */
   --color-canvas-border: hsl(252 30% 28%);   /* viền các khối nổi */
+}
+
+/* html:root de thang bien cua ReactToastify.css nap sau */
+html:root {
+  --toastify-font-family: var(--font-sans);
+}
+
+/* chu so deu be rong de timecode, key khong nhay */
+.font-mono, code, kbd, samp, pre {
+  font-variant-numeric: tabular-nums;
 }
 
 @layer utilities {
