@@ -516,7 +516,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                 <>
                     {accessBadges}
                     {currentFolderId && folderStore.can(Action.VIEW_PROOF_SELECTIONS) && (
-                        <Button className="h-9 rounded-lg" onClick={() => setProofSelectionsOpen(true)}>
+                        <Button onClick={() => setProofSelectionsOpen(true)}>
                             {i18n.t('layout:folderAssetPage.luaChonCuaKhach')}
                         </Button>
                     )}
@@ -666,7 +666,6 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             <Button
                 type="primary"
                 onClick={handleRefresh}
-                className="h-8 rounded-lg bg-linear-to-br from-primary-dark to-primary font-semibold"
             >
                 {i18n.t('layout:folderAssetPage.search')}
             </Button>
@@ -761,7 +760,6 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                         type="primary"
                         icon={<CloudUploadOutlined />}
                         onClick={() => folderStore.openUploadAssetModal()}
-                        className="rounded-lg bg-linear-to-br from-primary-dark to-primary font-semibold"
                     >
                         {i18n.t('layout:folderAssetPage.uploadFile')}
                     </Button>

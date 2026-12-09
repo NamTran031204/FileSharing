@@ -76,8 +76,6 @@ const ProofLightbox = observer(({ assets, index, selected, readOnly, onIndexChan
                     isSelected && <HeartFilled className="text-2xl text-destructive" aria-label={i18n.t('proof:proofLightbox.daChon')} />
                 ) : (
                     <Button
-                        shape="round"
-                        size="large"
                         type={isSelected ? 'primary' : 'default'}
                         aria-label={isSelected ? i18n.t('proof:proofLightbox.boChon') : i18n.t('proof:proofLightbox.chonAnh')}
                         className={isSelected ? '!border-destructive !bg-destructive !text-primary-foreground' : ''}

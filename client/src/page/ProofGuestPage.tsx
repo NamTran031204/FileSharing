@@ -99,8 +99,6 @@ const ProofGuestPage = observer(() => {
                         {nameError && <p className="mt-2 text-destructive">{nameError}</p>}
                         <Button
                             type="primary"
-                            shape="round"
-                            size="large"
                             block
                             className="mt-4"
                             loading={store.isCreatingSession}
@@ -205,8 +203,6 @@ const ProofGuestPage = observer(() => {
                         <span>{i18n.t('proof:proofGuestPage.daChonAnh', {selectedCount: store.selectedCount})}</span>
                         <Button
                             type="primary"
-                            shape="round"
-                            size="large"
                             disabled={store.selectedCount === 0}
                             className="disabled:!border-canvas-border disabled:!bg-canvas-elevated disabled:!text-primary-foreground/60"
                             onClick={() => { setSubmitError(null); setSubmitOpen(true); }}

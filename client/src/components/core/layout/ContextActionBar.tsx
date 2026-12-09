@@ -129,7 +129,6 @@ const ContextActionBar = ({
                             icon={<ReloadOutlined />}
                             onClick={onRefresh}
                             loading={refreshLoading}
-                            className="h-9 rounded-lg font-semibold"
                             aria-label={i18n.t('core:contextActionBar.refresh')}
                         />
                     </Tooltip>
@@ -138,7 +137,6 @@ const ContextActionBar = ({
                     <Button
                         icon={<TranslationOutlined />}
                         onClick={onTranslate}
-                        className="h-9 rounded-lg font-semibold"
                     >
                         <span className="hidden sm:inline">{i18n.t('core:contextActionBar.translate')}</span>
                     </Button>
@@ -147,7 +145,6 @@ const ContextActionBar = ({
                     <Button
                         icon={<DownloadOutlined />}
                         onClick={onDownload}
-                        className="h-9 rounded-lg font-semibold"
                         aria-label={i18n.t('core:contextActionBar.download')}
                     />
                 </Tooltip>
@@ -155,12 +152,11 @@ const ContextActionBar = ({
                     type="primary"
                     icon={<ShareAltOutlined />}
                     onClick={onShare}
-                    className="h-9 rounded-lg bg-linear-to-br from-primary-dark to-primary px-4 font-semibold shadow-md shadow-primary-dark/20"
                 >
                     {i18n.t('core:contextActionBar.share')}
                 </Button>
                 <Dropdown menu={{ items }} placement="bottomRight" trigger={['click']}>
-                    <Button icon={<EllipsisOutlined />} className="h-9 rounded-lg" aria-label={i18n.t('core:contextActionBar.moreActions')} />
+                    <Button icon={<EllipsisOutlined />} aria-label={i18n.t('core:contextActionBar.moreActions')} />
                 </Dropdown>
             </div>
 

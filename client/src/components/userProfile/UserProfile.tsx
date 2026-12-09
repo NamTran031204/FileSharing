@@ -203,9 +203,7 @@ const UserProfile = ({mode = 'view', onModeChange}: UserProfileProps) => {
                             <div className="flex justify-end gap-3 mt-8">
                                 <Button
                                     icon={<CloseOutlined/>}
-                                    size="large"
                                     onClick={handleCancel}
-                                    className="h-11 px-6"
                                 >
                                     {i18n.t('profile:userProfile.huy')}
                                 </Button>
@@ -214,8 +212,6 @@ const UserProfile = ({mode = 'view', onModeChange}: UserProfileProps) => {
                                     htmlType="submit"
                                     loading={loading}
                                     icon={<SaveOutlined/>}
-                                    size="large"
-                                    className="h-11 px-8 font-semibold"
                                 >
                                     {i18n.t('profile:userProfile.luuThayDoi')}
                                 </Button>

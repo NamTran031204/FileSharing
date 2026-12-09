@@ -260,7 +260,6 @@ const ProjectMain = observer(function ProjectMain() {
                                 type="primary"
                                 icon={<PlusOutlined/>}
                                 onClick={() => setIsCreateProjectOpen(true)}
-                                className="h-11 rounded-lg px-5 font-bold"
                             >
                                 {i18n.t('layout:projectMain.addProject')}
                             </Button>
@@ -294,19 +293,16 @@ const ProjectMain = observer(function ProjectMain() {
                             <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center">
                                 <div className="flex-1 md:min-w-72">
                                     <Input
-                                        size="large"
                                         value={searchKeyword}
                                         onChange={(event) => setSearchKeyword(event.target.value)}
                                         onPressEnter={handleSearch}
                                         prefix={<SearchOutlined className="text-muted-foreground"/>}
                                         placeholder={i18n.t('layout:projectMain.searchByProjectNameCode')}
-                                        className="rounded-xl"
                                     />
                                 </div>
 
                                 <Space wrap>
                                     <Select<ProjectStatus>
-                                        size="large"
                                         allowClear
                                         value={query.status}
                                         onChange={(status) => setQuery({...query, status, page: 1})}
@@ -319,7 +315,6 @@ const ProjectMain = observer(function ProjectMain() {
                                         }))}
                                     />
                                     <Select<ListQuery['sort']>
-                                        size="large"
                                         value={query.sort}
                                         onChange={(sort) => setQuery({...query, sort, page: 1})}
                                         prefix={<SortAscendingOutlined/>}
@@ -331,7 +326,7 @@ const ProjectMain = observer(function ProjectMain() {
                                             {value: 'nameDesc', label: i18n.t('layout:projectMain.sortNameDesc')},
                                         ]}
                                     />
-                                    <Button size="large" type="primary" icon={<SearchOutlined/>} onClick={handleSearch}>
+                                    <Button type="primary" icon={<SearchOutlined/>} onClick={handleSearch}>
                                         {i18n.t('layout:projectMain.search')}
                                     </Button>
                                 </Space>

@@ -215,12 +215,11 @@ const UploadAssetButton = observer(({parentFolderId, onSuccess}: UploadAssetButt
                 <div className="flex gap-4 mt-6">
                     <Button
                         type="primary"
-                        size="large"
                         onClick={handleUpload}
                         disabled={isUploading || !file}
                         loading={isUploading}
                         icon={<CloudUploadOutlined/>}
-                        className="flex-1 h-12 text-base font-semibold"
+                        className="flex-1"
                     >
                         {isUploading ? i18n.t('file:uploadAssetButton.uploading') : i18n.t('file:uploadAssetButton.uploadFile')}
                     </Button>
@@ -228,10 +227,8 @@ const UploadAssetButton = observer(({parentFolderId, onSuccess}: UploadAssetButt
                     {isUploading && (
                         <Button
                             danger
-                            size="large"
                             onClick={handleCancel}
                             icon={<CloseCircleOutlined/>}
-                            className="h-12 text-base font-semibold"
                         >
                             {i18n.t('file:uploadAssetButton.cancel')}
                         </Button>

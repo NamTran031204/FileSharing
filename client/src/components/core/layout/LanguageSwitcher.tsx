@@ -8,7 +8,6 @@ const LanguageSwitcher = () => {
 
   return (
     <Select
-      size="small"
       value={i18n.language as Lang}
       aria-label={t('language')}
       onChange={(lang: Lang) => void switchLanguage(lang)}

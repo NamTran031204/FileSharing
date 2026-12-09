@@ -128,7 +128,7 @@ const LoginPageV2 = observer(() => {
               </div>
 
               <Form.Item className="!mb-0">
-                <Button type="primary" htmlType="submit" loading={isSubmitting} className="!w-full !h-12 !rounded-lg !font-semibold">
+                <Button type="primary" htmlType="submit" loading={isSubmitting} className="!w-full !h-12">
                   {i18n.t('auth:loginPageV2.dangNhap')}
                 </Button>
               </Form.Item>

@@ -117,7 +117,6 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         <Button
           key="cancel"
           onClick={onCancel}
-          className="font-bold! tracking-tight! text-primary!"
         >
           {i18n.t('project:createProjectModal.cancel')}
         </Button>,
@@ -126,7 +125,6 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           type="primary"
           loading={confirmLoading}
           onClick={handleSubmit}
-          className="font-bold! tracking-tight!"
         >
           {i18n.t(isEdit ? 'project:createProjectModal.save' : 'project:createProjectModal.createProject')}
         </Button>,

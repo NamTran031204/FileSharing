@@ -31,10 +31,9 @@ const NotFoundPage = () => {
 
                 <Button
                     type="primary"
-                    size="large"
                     icon={<HomeOutlined />}
                     onClick={handleBackToHome}
-                    className="min-w-[180px] h-12 text-base font-medium shadow-lg hover:scale-105 transition-transform"
+                    className="min-w-[180px]"
                 >
                     {i18n.t('core:notFoundPage.backToHome')}
                 </Button>

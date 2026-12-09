@@ -8,7 +8,7 @@ import {
   SearchOutlined,
   SlidersOutlined,
 } from '@ant-design/icons';
-import { Input, Segmented, Tooltip } from 'antd';
+import { Button, Input, Segmented, Tooltip } from 'antd';
 import { type ReactNode, useState } from 'react';
 import ActionDropdown, { type ActionDropdownItem } from '../core/common/ActionDropdown.tsx';
 import i18n from '../../i18n';
@@ -176,13 +176,9 @@ const FolderTreePanel = ({
       <ActionDropdown
         actions={newActions}
         trigger={
-          <button
-            type="button"
-            className="mb-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-linear-to-br from-primary-dark to-primary font-semibold text-primary-foreground shadow-md shadow-primary-dark/20"
-          >
-            <PlusOutlined />
+          <Button type="primary" block icon={<PlusOutlined />} className="mb-3 shrink-0">
             {i18n.t('folder:folderTreePanel.new')}
-          </button>
+          </Button>
         }
       />
       )}
@@ -193,7 +189,7 @@ const FolderTreePanel = ({
         prefix={<SearchOutlined className="text-muted-foreground" />}
         placeholder={i18n.t('folder:folderTreePanel.searchFilesAndFolders2')}
         allowClear
-        className="mb-3 h-9 rounded-lg"
+        className="mb-3"
       />
 
       <div className="mb-3 flex items-center justify-between gap-2">

@@ -220,7 +220,7 @@ const UploadFolderButton = observer(({ parentFolderId, baseFolderPath, onSuccess
                             disabled={!canCreateTree}
                             loading={isCreatingTree}
                             icon={isCreatingTree ? <LoadingOutlined/> : <CloudUploadOutlined/>}
-                            className="bg-primary text-primary-foreground hover:opacity-90"
+                            type="primary"
                         >
                             {i18n.t('folder:uploadFolderButton.createFolderTree')}
                         </Button>

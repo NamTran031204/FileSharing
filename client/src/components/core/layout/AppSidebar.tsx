@@ -181,7 +181,7 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
                               icon={<PlusOutlined />}
                               onClick={handleOpenCreateProject}
                               title={isExpanded ? undefined : i18n.t('core:appSidebar.newProject')}
-                              className="w-full py-3 bg-gradient-to-br from-primary-dark to-primary text-white rounded-lg font-bold text-sm shadow-lg shadow-primary-dark/20 hover:opacity-90 transition-opacity border-none h-auto"
+                              className="w-full"
                           >
                               {isExpanded ? i18n.t('core:appSidebar.newProject') : null}
                           </Button>

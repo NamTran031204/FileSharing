@@ -109,7 +109,7 @@ const ProofSelectionsDrawer = ({ open, folderId, onClose }: Props) => {
                             <p className="mb-4 whitespace-pre-wrap rounded-lg bg-background px-4 py-3 text-foreground">{detail.note}</p>
                         )}
 
-                        <Button type="primary" shape="round" size="large" block icon={<CopyOutlined />} onClick={() => void handleCopy()} className="mb-4">
+                        <Button type="primary" block icon={<CopyOutlined />} onClick={() => void handleCopy()} className="mb-4">
                             {i18n.t('proof:proofSelectionsDrawer.copyChoLightroom')}
                         </Button>
                         {copiedCount !== null && <p className="mb-3 text-foreground">{i18n.t('proof:proofSelectionsDrawer.daCopyTen', {copiedCount})}</p>}
