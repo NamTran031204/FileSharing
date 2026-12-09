@@ -125,5 +125,15 @@
     "noDescription": "Chưa có mô tả",
     "cannotLoadProjects": "Không tải được danh sách dự án",
     "createProjectFailed": "Tạo dự án thất bại"
+  },
+  "notification": {
+    "title": "Thông báo",
+    "bellLabel": "Thông báo, {{count}} chưa đọc",
+    "markAllRead": "Đánh dấu tất cả đã đọc",
+    "empty": "Chưa có thông báo nào",
+    "loadError": "Không tải được thông báo",
+    "retry": "Thử lại",
+    "loadMore": "Tải thêm",
+    "unread": "Chưa đọc"
   }
 }

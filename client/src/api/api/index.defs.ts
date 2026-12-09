@@ -1074,78 +1074,12 @@ export interface CommonResponseString {
   message?: string;
 }
 
-export interface NotificationContext {
-  /**  */
-  assetId?: string;
-
-  /**  */
-  assetName?: string;
-
-  /**  */
-  versionNumber?: number;
-
-  /**  */
-  annotationId?: string;
-
-  /**  */
-  commentId?: string;
-
-  /**  */
-  reviewSessionId?: string;
-
-  /**  */
-  actorId?: string;
-
-  /**  */
-  actorName?: string;
-}
-
-export interface NotificationCreateUpdateDTO {
-  /**  */
-  notificationId?: string;
-
-  /**  */
-  userId?: string;
-
-  /**  */
-  type?: NotificationType;
-
-  /**  */
-  title?: string;
-
-  /**  */
-  message?: string;
-
-  /**  */
-  link?: string;
-
-  /**  */
-  context?: NotificationContext;
-
-  /**  */
-  isRead?: boolean;
-
-  /**  */
-  deliveryStatus?: NotificationDelivery;
-
-  /**  */
-  expiresAt?: Date;
-}
-
-export interface NotificationDelivery {
-  /**  */
-  inApp?: DeliveryStatus;
-
-  /**  */
-  email?: DeliveryStatus;
-}
-
-export interface CommonResponseNotificationEntity {
+export interface CommonResponseBoolean {
   /**  */
   isSuccessful?: boolean;
 
   /**  */
-  data?: NotificationEntity;
+  data?: boolean;
 
   /**  */
   code?: string;
@@ -1154,101 +1088,26 @@ export interface CommonResponseNotificationEntity {
   message?: string;
 }
 
-export interface NotificationEntity {
+export interface CommonResponseLong {
   /**  */
-  isTrash?: boolean;
+  isSuccessful?: boolean;
 
   /**  */
-  trashedAt?: Date;
+  data?: string;
 
   /**  */
-  createdBy?: string;
-
-  /**  */
-  createdByEmail?: string;
-
-  /**  */
-  updateBy?: string;
-
-  /**  */
-  updateByEmail?: string;
-
-  /**  */
-  isActive?: boolean;
-
-  /**  */
-  createdAt?: Date;
-
-  /**  */
-  updatedAt?: Date;
-
-  /**  */
-  notificationId?: string;
-
-  /**  */
-  userId?: string;
-
-  /**  */
-  type?: NotificationType;
-
-  /**  */
-  title?: string;
+  code?: string;
 
   /**  */
   message?: string;
-
-  /**  */
-  link?: string;
-
-  /**  */
-  context?: NotificationContext;
-
-  /**  */
-  isRead?: boolean;
-
-  /**  */
-  readAt?: Date;
-
-  /**  */
-  deliveryStatus?: NotificationDelivery;
-
-  /**  */
-  expiresAt?: Date;
 }
 
-export interface NotificationFilterDTO {
-  /**  */
-  userId?: string;
-
-  /**  */
-  type?: NotificationType;
-
+export interface MyNotificationFilterDTO {
   /**  */
   isRead?: boolean;
-
-  /**  */
-  keyword?: string;
-
-  /**  */
-  assetId?: string;
-
-  /**  */
-  actorId?: string;
-
-  /**  */
-  inAppStatus?: DeliveryStatus;
-
-  /**  */
-  emailStatus?: DeliveryStatus;
-
-  /**  */
-  fromCreatedAt?: Date;
-
-  /**  */
-  toCreatedAt?: Date;
 }
 
-export interface PageRequestDtoNotificationFilterDTO {
+export interface PageRequestDtoMyNotificationFilterDTO {
   /**  */
   maxResultCount?: number;
 
@@ -1259,15 +1118,15 @@ export interface PageRequestDtoNotificationFilterDTO {
   sorting?: string;
 
   /**  */
-  filter?: NotificationFilterDTO;
+  filter?: MyNotificationFilterDTO;
 }
 
-export interface CommonResponsePageResultNotificationEntity {
+export interface CommonResponsePageResultNotificationResponseDTO {
   /**  */
   isSuccessful?: boolean;
 
   /**  */
-  data?: PageResultNotificationEntity;
+  data?: PageResultNotificationResponseDTO;
 
   /**  */
   code?: string;
@@ -1276,12 +1135,41 @@ export interface CommonResponsePageResultNotificationEntity {
   message?: string;
 }
 
-export interface PageResultNotificationEntity {
+export interface NotificationResponseDTO {
+  /**  */
+  notificationId?: string;
+
+  /**  */
+  type?: NotificationType;
+
+  /**  */
+  title?: string;
+
+  /**  */
+  message?: string;
+
+  /**  */
+  link?: string;
+
+  /**  */
+  isRead?: boolean;
+
+  /**  */
+  readAt?: Date;
+
+  /**  */
+  createdAt?: Date;
+
+  /**  */
+  actorName?: string;
+}
+
+export interface PageResultNotificationResponseDTO {
   /**  */
   totalCount?: string;
 
   /**  */
-  data?: NotificationEntity[];
+  data?: NotificationResponseDTO[];
 }
 
 export interface FolderUpdateRequestDTO {
@@ -1855,6 +1743,9 @@ export interface EmailSenderRequestDto {
 
   /**  */
   locale?: string;
+
+  /**  */
+  dedupKey?: string;
 }
 
 export interface PageRequestDtoUserFileFilterPageRequestDto {
@@ -2906,20 +2797,6 @@ export interface Worker {
   inUse?: number;
 }
 
-export interface CommonResponseBoolean {
-  /**  */
-  isSuccessful?: boolean;
-
-  /**  */
-  data?: boolean;
-
-  /**  */
-  code?: string;
-
-  /**  */
-  message?: string;
-}
-
 export interface AdminEmailPreviewRequestDto {
   /**  */
   code?: string;
@@ -3682,6 +3559,25 @@ export interface ProcessingStatusResponseDto {
   errorMessage?: string;
 }
 
+export interface SseEmitter {
+  /**  */
+  timeout?: string;
+}
+
+export interface CommonResponseNotificationResponseDTO {
+  /**  */
+  isSuccessful?: boolean;
+
+  /**  */
+  data?: NotificationResponseDTO;
+
+  /**  */
+  code?: string;
+
+  /**  */
+  message?: string;
+}
+
 export interface CommonResponseListProofSelectionSummaryDto {
   /**  */
   isSuccessful?: boolean;
@@ -3714,11 +3610,6 @@ export interface ProofSelectionSummaryDto {
 
   /**  */
   createdAt?: Date;
-}
-
-export interface SseEmitter {
-  /**  */
-  timeout?: string;
 }
 
 export interface CommonResponseFolderTreeResponseDTO {
@@ -4581,14 +4472,6 @@ export enum ProjectStatus {
   'COMPLETED' = 'COMPLETED'
 }
 
-export enum DeliveryStatus {
-  'PENDING' = 'PENDING',
-  'SENT' = 'SENT',
-  'FAILED' = 'FAILED',
-  'SKIPPED' = 'SKIPPED',
-  'DELIVERED' = 'DELIVERED'
-}
-
 export enum NotificationType {
   'NEW_COMMENT' = 'NEW_COMMENT',
   'MENTION' = 'MENTION',
@@ -4597,7 +4480,8 @@ export enum NotificationType {
   'REVIEW_INVITATION' = 'REVIEW_INVITATION',
   'ANNOTATION_RESOLVED' = 'ANNOTATION_RESOLVED',
   'DEADLINE_REMINDER' = 'DEADLINE_REMINDER',
-  'PROOF_SUBMITTED' = 'PROOF_SUBMITTED'
+  'PROOF_SUBMITTED' = 'PROOF_SUBMITTED',
+  'PROJECT_MEMBER_ADDED' = 'PROJECT_MEMBER_ADDED'
 }
 
 export enum ObjectPermission {

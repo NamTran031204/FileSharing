@@ -2,18 +2,19 @@ package org.example.filesharing.services;
 
 import com.file.service.filesharing.core.entity.PageRequestDto;
 import com.file.service.filesharing.core.entity.PageResult;
-import org.example.filesharing.entities.dtos.notification.NotificationCreateUpdateDTO;
-import org.example.filesharing.entities.dtos.notification.NotificationFilterDTO;
-import com.file.service.filesharing.core.entity.models.NotificationEntity;
+import org.example.filesharing.entities.dtos.notification.MyNotificationFilterDTO;
+import org.example.filesharing.entities.dtos.notification.NotificationResponseDTO;
 
+/** Thong bao cua chinh nguoi dung dang dang nhap; tao thong bao chi qua NotificationDispatchService. */
 public interface NotificationService {
-    NotificationEntity createNewNotification(NotificationCreateUpdateDTO dto);
 
-    NotificationEntity updateNotificationDetail(NotificationCreateUpdateDTO dto);
+    PageResult<NotificationResponseDTO> getMyPage(PageRequestDto<MyNotificationFilterDTO> dto);
 
-    PageResult<NotificationEntity> getNotificationPage(PageRequestDto<NotificationFilterDTO> dto);
+    long countMyUnread();
 
-    NotificationEntity getNotificationById(String notificationId);
+    NotificationResponseDTO getMine(String notificationId);
 
-    String deleteNotification(String notificationId);
+    void markRead(String notificationId);
+
+    long markAllRead();
 }

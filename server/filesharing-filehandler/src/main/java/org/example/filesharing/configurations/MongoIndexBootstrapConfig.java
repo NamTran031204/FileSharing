@@ -309,6 +309,12 @@ public class MongoIndexBootstrapConfig {
                 .on("userId", Sort.Direction.ASC)
                 .on("isRead", Sort.Direction.ASC)
                 .on("createdAt", Sort.Direction.DESC));
+        // dem chua doc / danh sach "cua toi" luon loc them isActive
+        ops.createIndex(new Index()
+                .on("userId", Sort.Direction.ASC)
+                .on("isActive", Sort.Direction.ASC)
+                .on("isRead", Sort.Direction.ASC)
+                .on("createdAt", Sort.Direction.DESC));
         ops.createIndex(new Index()
                 .on("userId", Sort.Direction.ASC)
                 .on("createdAt", Sort.Direction.DESC));

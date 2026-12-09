@@ -1,16 +1,13 @@
 import {
-  type NotificationCreateUpdateDTO,
+  type CommonResponseBoolean,
+  type CommonResponseLong,
+  type PageRequestDtoMyNotificationFilterDTO,
+  type MyNotificationFilterDTO,
+  type CommonResponsePageResultNotificationResponseDTO,
+  type PageResultNotificationResponseDTO,
+  type NotificationResponseDTO,
   type NotificationType,
-  type NotificationContext,
-  type NotificationDelivery,
-  type DeliveryStatus,
-  type CommonResponseNotificationEntity,
-  type NotificationEntity,
-  type PageRequestDtoNotificationFilterDTO,
-  type NotificationFilterDTO,
-  type CommonResponsePageResultNotificationEntity,
-  type PageResultNotificationEntity,
-  type CommonResponseString,
+  type CommonResponseNotificationResponseDTO,
   type IList,
   type List,
   type IListResult,
@@ -34,59 +31,15 @@ export class NotificationControllerService {
   /**
    *
    */
-  static updateDetail(
-    params: {
-      /** requestBody */
-      body?: NotificationCreateUpdateDTO;
-    } = {} as any,
-    options: IRequestOptions = {}
-  ): Promise<CommonResponseNotificationEntity> {
-    return new Promise((resolve, reject) => {
-      let url = basePath + '/api/notification/update-detail';
-
-      const configs: IRequestConfig = getConfigs('post', 'application/json', url, options);
-
-      let data = params.body;
-
-      configs.data = data;
-
-      axios(configs, resolve, reject);
-    });
-  }
-  /**
-   *
-   */
-  static getPage(
-    params: {
-      /** requestBody */
-      body?: PageRequestDtoNotificationFilterDTO;
-    } = {} as any,
-    options: IRequestOptions = {}
-  ): Promise<CommonResponsePageResultNotificationEntity> {
-    return new Promise((resolve, reject) => {
-      let url = basePath + '/api/notification/get-page';
-
-      const configs: IRequestConfig = getConfigs('post', 'application/json', url, options);
-
-      let data = params.body;
-
-      configs.data = data;
-
-      axios(configs, resolve, reject);
-    });
-  }
-  /**
-   *
-   */
-  static delete(
+  static read(
     params: {
       /**  */
       notificationId: string;
     } = {} as any,
     options: IRequestOptions = {}
-  ): Promise<CommonResponseString> {
+  ): Promise<CommonResponseBoolean> {
     return new Promise((resolve, reject) => {
-      let url = basePath + '/api/notification/delete/{notificationId}';
+      let url = basePath + '/api/notification/{notificationId}/read';
       url = url.replace('{notificationId}', params['notificationId'] + '');
 
       const configs: IRequestConfig = getConfigs('post', 'application/json', url, options);
@@ -97,15 +50,27 @@ export class NotificationControllerService {
   /**
    *
    */
-  static createNew(
+  static readAll(options: IRequestOptions = {}): Promise<CommonResponseLong> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/notification/read-all';
+
+      const configs: IRequestConfig = getConfigs('post', 'application/json', url, options);
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
+  static getMyPaged(
     params: {
       /** requestBody */
-      body?: NotificationCreateUpdateDTO;
+      body?: PageRequestDtoMyNotificationFilterDTO;
     } = {} as any,
     options: IRequestOptions = {}
-  ): Promise<CommonResponseNotificationEntity> {
+  ): Promise<CommonResponsePageResultNotificationResponseDTO> {
     return new Promise((resolve, reject) => {
-      let url = basePath + '/api/notification/create-new';
+      let url = basePath + '/api/notification/get-my-paged';
 
       const configs: IRequestConfig = getConfigs('post', 'application/json', url, options);
 
@@ -119,15 +84,39 @@ export class NotificationControllerService {
   /**
    *
    */
-  static getById(
+  static unreadCount(options: IRequestOptions = {}): Promise<CommonResponseLong> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/notification/unread-count';
+
+      const configs: IRequestConfig = getConfigs('get', 'application/json', url, options);
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
+  static stream(options: IRequestOptions = {}): Promise<any> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/notification/stream';
+
+      const configs: IRequestConfig = getConfigs('get', 'application/json', url, options);
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
+  static mine(
     params: {
       /**  */
       notificationId: string;
     } = {} as any,
     options: IRequestOptions = {}
-  ): Promise<CommonResponseNotificationEntity> {
+  ): Promise<CommonResponseNotificationResponseDTO> {
     return new Promise((resolve, reject) => {
-      let url = basePath + '/api/notification/get-by-id/{notificationId}';
+      let url = basePath + '/api/notification/mine/{notificationId}';
       url = url.replace('{notificationId}', params['notificationId'] + '');
 
       const configs: IRequestConfig = getConfigs('get', 'application/json', url, options);

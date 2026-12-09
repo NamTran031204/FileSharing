@@ -1174,84 +1174,10 @@
         }
       }
     },
-    "/api/notification/update-detail" : {
+    "/api/notification/{notificationId}/read" : {
       "post" : {
         "tags" : [ "notification-controller" ],
-        "operationId" : "updateNotificationDetail",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/NotificationCreateUpdateDTO"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CommonResponseNotificationEntity"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Unauthorized - Invalid or missing JWT token"
-          },
-          "403" : {
-            "description" : "Forbidden - Access denied"
-          },
-          "500" : {
-            "description" : "Internal Server Error"
-          }
-        }
-      }
-    },
-    "/api/notification/get-page" : {
-      "post" : {
-        "tags" : [ "notification-controller" ],
-        "operationId" : "getNotificationPage",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PageRequestDtoNotificationFilterDTO"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CommonResponsePageResultNotificationEntity"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Unauthorized - Invalid or missing JWT token"
-          },
-          "403" : {
-            "description" : "Forbidden - Access denied"
-          },
-          "500" : {
-            "description" : "Internal Server Error"
-          }
-        }
-      }
-    },
-    "/api/notification/delete/{notificationId}" : {
-      "post" : {
-        "tags" : [ "notification-controller" ],
-        "operationId" : "deleteNotification",
+        "operationId" : "markRead",
         "parameters" : [ {
           "name" : "notificationId",
           "in" : "path",
@@ -1266,7 +1192,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CommonResponseString"
+                  "$ref" : "#/components/schemas/CommonResponseBoolean"
                 }
               }
             }
@@ -1283,15 +1209,42 @@
         }
       }
     },
-    "/api/notification/create-new" : {
+    "/api/notification/read-all" : {
       "post" : {
         "tags" : [ "notification-controller" ],
-        "operationId" : "createNewNotification",
+        "operationId" : "markAllRead",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseLong"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/notification/get-my-paged" : {
+      "post" : {
+        "tags" : [ "notification-controller" ],
+        "operationId" : "getMyPaged",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/NotificationCreateUpdateDTO"
+                "$ref" : "#/components/schemas/PageRequestDtoMyNotificationFilterDTO"
               }
             }
           },
@@ -1303,7 +1256,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CommonResponseNotificationEntity"
+                  "$ref" : "#/components/schemas/CommonResponsePageResultNotificationResponseDTO"
                 }
               }
             }
@@ -3833,10 +3786,64 @@
         }
       }
     },
-    "/api/notification/get-by-id/{notificationId}" : {
+    "/api/notification/unread-count" : {
       "get" : {
         "tags" : [ "notification-controller" ],
-        "operationId" : "getNotificationById",
+        "operationId" : "unreadCount",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseLong"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/notification/stream" : {
+      "get" : {
+        "tags" : [ "notification-controller" ],
+        "operationId" : "stream",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/notification/mine/{notificationId}" : {
+      "get" : {
+        "tags" : [ "notification-controller" ],
+        "operationId" : "getMine",
         "parameters" : [ {
           "name" : "notificationId",
           "in" : "path",
@@ -3851,7 +3858,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CommonResponseNotificationEntity"
+                  "$ref" : "#/components/schemas/CommonResponseNotificationResponseDTO"
                 }
               }
             }
@@ -6267,6 +6274,9 @@
           "userId" : {
             "type" : "string"
           },
+          "keyword" : {
+            "type" : "string"
+          },
           "startDate" : {
             "type" : "string",
             "format" : "date-time"
@@ -6368,99 +6378,14 @@
           }
         }
       },
-      "DeliveryStatus" : {
-        "type" : "string",
-        "enum" : [ "PENDING", "SENT", "FAILED", "SKIPPED", "DELIVERED" ]
-      },
-      "NotificationContext" : {
-        "type" : "object",
-        "properties" : {
-          "assetId" : {
-            "type" : "string"
-          },
-          "assetName" : {
-            "type" : "string"
-          },
-          "versionNumber" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "annotationId" : {
-            "type" : "string"
-          },
-          "commentId" : {
-            "type" : "string"
-          },
-          "reviewSessionId" : {
-            "type" : "string"
-          },
-          "actorId" : {
-            "type" : "string"
-          },
-          "actorName" : {
-            "type" : "string"
-          }
-        }
-      },
-      "NotificationCreateUpdateDTO" : {
-        "type" : "object",
-        "properties" : {
-          "notificationId" : {
-            "type" : "string"
-          },
-          "userId" : {
-            "type" : "string"
-          },
-          "type" : {
-            "$ref" : "#/components/schemas/NotificationType"
-          },
-          "title" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "link" : {
-            "type" : "string"
-          },
-          "context" : {
-            "$ref" : "#/components/schemas/NotificationContext"
-          },
-          "isRead" : {
-            "type" : "boolean"
-          },
-          "deliveryStatus" : {
-            "$ref" : "#/components/schemas/NotificationDelivery"
-          },
-          "expiresAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        }
-      },
-      "NotificationDelivery" : {
-        "type" : "object",
-        "properties" : {
-          "inApp" : {
-            "$ref" : "#/components/schemas/DeliveryStatus"
-          },
-          "email" : {
-            "$ref" : "#/components/schemas/DeliveryStatus"
-          }
-        }
-      },
-      "NotificationType" : {
-        "type" : "string",
-        "enum" : [ "NEW_COMMENT", "MENTION", "STATUS_CHANGE", "NEW_VERSION", "REVIEW_INVITATION", "ANNOTATION_RESOLVED", "DEADLINE_REMINDER", "PROOF_SUBMITTED" ]
-      },
-      "CommonResponseNotificationEntity" : {
+      "CommonResponseBoolean" : {
         "type" : "object",
         "properties" : {
           "isSuccessful" : {
             "type" : "boolean"
           },
           "data" : {
-            "$ref" : "#/components/schemas/NotificationEntity"
+            "type" : "boolean"
           },
           "code" : {
             "type" : "string"
@@ -6470,114 +6395,33 @@
           }
         }
       },
-      "NotificationEntity" : {
+      "CommonResponseLong" : {
         "type" : "object",
         "properties" : {
-          "isTrash" : {
+          "isSuccessful" : {
             "type" : "boolean"
           },
-          "trashedAt" : {
-            "type" : "string",
-            "format" : "date-time"
+          "data" : {
+            "type" : "integer",
+            "format" : "int64"
           },
-          "createdBy" : {
-            "type" : "string"
-          },
-          "createdByEmail" : {
-            "type" : "string"
-          },
-          "updateBy" : {
-            "type" : "string"
-          },
-          "updateByEmail" : {
-            "type" : "string"
-          },
-          "isActive" : {
-            "type" : "boolean"
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "updatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "notificationId" : {
-            "type" : "string"
-          },
-          "userId" : {
-            "type" : "string"
-          },
-          "type" : {
-            "$ref" : "#/components/schemas/NotificationType"
-          },
-          "title" : {
+          "code" : {
             "type" : "string"
           },
           "message" : {
             "type" : "string"
-          },
-          "link" : {
-            "type" : "string"
-          },
-          "context" : {
-            "$ref" : "#/components/schemas/NotificationContext"
-          },
-          "isRead" : {
-            "type" : "boolean"
-          },
-          "readAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "deliveryStatus" : {
-            "$ref" : "#/components/schemas/NotificationDelivery"
-          },
-          "expiresAt" : {
-            "type" : "string",
-            "format" : "date-time"
           }
         }
       },
-      "NotificationFilterDTO" : {
+      "MyNotificationFilterDTO" : {
         "type" : "object",
         "properties" : {
-          "userId" : {
-            "type" : "string"
-          },
-          "type" : {
-            "$ref" : "#/components/schemas/NotificationType"
-          },
           "isRead" : {
             "type" : "boolean"
-          },
-          "keyword" : {
-            "type" : "string"
-          },
-          "assetId" : {
-            "type" : "string"
-          },
-          "actorId" : {
-            "type" : "string"
-          },
-          "inAppStatus" : {
-            "$ref" : "#/components/schemas/DeliveryStatus"
-          },
-          "emailStatus" : {
-            "$ref" : "#/components/schemas/DeliveryStatus"
-          },
-          "fromCreatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "toCreatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
           }
         }
       },
-      "PageRequestDtoNotificationFilterDTO" : {
+      "PageRequestDtoMyNotificationFilterDTO" : {
         "type" : "object",
         "properties" : {
           "maxResultCount" : {
@@ -6592,18 +6436,18 @@
             "type" : "string"
           },
           "filter" : {
-            "$ref" : "#/components/schemas/NotificationFilterDTO"
+            "$ref" : "#/components/schemas/MyNotificationFilterDTO"
           }
         }
       },
-      "CommonResponsePageResultNotificationEntity" : {
+      "CommonResponsePageResultNotificationResponseDTO" : {
         "type" : "object",
         "properties" : {
           "isSuccessful" : {
             "type" : "boolean"
           },
           "data" : {
-            "$ref" : "#/components/schemas/PageResultNotificationEntity"
+            "$ref" : "#/components/schemas/PageResultNotificationResponseDTO"
           },
           "code" : {
             "type" : "string"
@@ -6613,7 +6457,45 @@
           }
         }
       },
-      "PageResultNotificationEntity" : {
+      "NotificationResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "notificationId" : {
+            "type" : "string"
+          },
+          "type" : {
+            "$ref" : "#/components/schemas/NotificationType"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "isRead" : {
+            "type" : "boolean"
+          },
+          "readAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "actorName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "NotificationType" : {
+        "type" : "string",
+        "enum" : [ "NEW_COMMENT", "MENTION", "STATUS_CHANGE", "NEW_VERSION", "REVIEW_INVITATION", "ANNOTATION_RESOLVED", "DEADLINE_REMINDER", "PROOF_SUBMITTED", "PROJECT_MEMBER_ADDED" ]
+      },
+      "PageResultNotificationResponseDTO" : {
         "type" : "object",
         "properties" : {
           "totalCount" : {
@@ -6623,7 +6505,7 @@
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/NotificationEntity"
+              "$ref" : "#/components/schemas/NotificationResponseDTO"
             }
           }
         }
@@ -7359,6 +7241,9 @@
             "$ref" : "#/components/schemas/EmailType"
           },
           "locale" : {
+            "type" : "string"
+          },
+          "dedupKey" : {
             "type" : "string"
           }
         }
@@ -8747,23 +8632,6 @@
           }
         }
       },
-      "CommonResponseBoolean" : {
-        "type" : "object",
-        "properties" : {
-          "isSuccessful" : {
-            "type" : "boolean"
-          },
-          "data" : {
-            "type" : "boolean"
-          },
-          "code" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          }
-        }
-      },
       "AdminEmailPreviewRequestDto" : {
         "type" : "object",
         "properties" : {
@@ -9775,6 +9643,32 @@
           }
         }
       },
+      "SseEmitter" : {
+        "type" : "object",
+        "properties" : {
+          "timeout" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "CommonResponseNotificationResponseDTO" : {
+        "type" : "object",
+        "properties" : {
+          "isSuccessful" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationResponseDTO"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
       "CommonResponseListProofSelectionSummaryDto" : {
         "type" : "object",
         "properties" : {
@@ -9818,15 +9712,6 @@
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
-          }
-        }
-      },
-      "SseEmitter" : {
-        "type" : "object",
-        "properties" : {
-          "timeout" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         }
       },

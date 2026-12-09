@@ -1,22 +1,129 @@
 package org.example.filesharing.services;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 @Service
 @Slf4j
 public class SseService {
 
+    // toi da 5 ket noi moi nguoi dung (moi tab 1 ket noi); ket noi thu 6 day ket noi cu nhat ra bang event replaced
+    static final int MAX_USER_CONNECTIONS = 5;
+    private static final long USER_STREAM_TIMEOUT_MS = 30 * 60 * 1000L;
+    private static final long HEARTBEAT_INTERVAL_MS = 25_000L;
+    private static final String EMPTY_JSON = "{}";
+
     private final Map<String, CopyOnWriteArrayList<SseEmitter>> folderEmitters = new ConcurrentHashMap<>();
     private final Map<String, CopyOnWriteArrayList<SseEmitter>> annotationEmitters = new ConcurrentHashMap<>();
+    private final Map<String, Deque<SseEmitter>> userEmitters = new ConcurrentHashMap<>();
+    // moi lan gui chay tren thread rieng: client cham/treo khong chan thread request hay thread scheduler dung chung
+    private final Executor sender;
+
+    public SseService() {
+        this(Executors.newVirtualThreadPerTaskExecutor());
+    }
+
+    SseService(Executor sender) {
+        this.sender = sender;
+    }
+
+    // ── Thong bao theo nguoi dung ──────────────────────────────────────────────
+
+    public SseEmitter subscribeUser(String userId) {
+        SseEmitter emitter = new SseEmitter(USER_STREAM_TIMEOUT_MS);
+        List<SseEmitter> evicted = new ArrayList<>();
+        // compute giu khoa theo userId: dem va them la nguyen tu, khong vuot tran khi nhieu tab mo cung luc
+        userEmitters.compute(userId, (k, queue) -> {
+            Deque<SseEmitter> q = queue == null ? new ConcurrentLinkedDeque<>() : queue;
+            q.addLast(emitter);
+            while (q.size() > MAX_USER_CONNECTIONS) {
+                evicted.add(q.pollFirst());
+            }
+            return q;
+        });
+
+        Runnable cleanup = () -> removeUserEmitter(userId, emitter);
+        emitter.onCompletion(cleanup);
+        emitter.onTimeout(() -> { cleanup.run(); emitter.complete(); });
+        emitter.onError(e -> cleanup.run());
+
+        for (SseEmitter old : evicted) {
+            sender.execute(() -> replace(old));
+        }
+        // emitter chua gan vao response: send chi dua vao bo dem, khong ghi mang
+        try {
+            emitter.send(SseEmitter.event().name("ready").data(EMPTY_JSON));
+        } catch (IOException | IllegalStateException e) {
+            removeUserEmitter(userId, emitter);
+        }
+        return emitter;
+    }
+
+    /** Gui event toi moi ket noi cua nguoi dung; emitter loi bi go, du lieu da luu nen khong gui lai. */
+    public void sendToUser(String userId, String eventName, Object data) {
+        Deque<SseEmitter> emitters = userEmitters.get(userId);
+        if (emitters == null) return;
+        for (SseEmitter emitter : emitters) {
+            sender.execute(() -> sendOrDrop(userId, emitter, SseEmitter.event().name(eventName).data(data)));
+        }
+    }
+
+    // comment ping giu ket noi qua proxy va phat hien ket noi chet
+    @Scheduled(fixedDelay = HEARTBEAT_INTERVAL_MS)
+    public void heartbeat() {
+        userEmitters.forEach((userId, emitters) -> {
+            for (SseEmitter emitter : emitters) {
+                sender.execute(() -> sendOrDrop(userId, emitter, SseEmitter.event().comment("ping")));
+            }
+        });
+    }
+
+    int userConnectionCount(String userId) {
+        Deque<SseEmitter> emitters = userEmitters.get(userId);
+        return emitters == null ? 0 : emitters.size();
+    }
+
+    private void sendOrDrop(String userId, SseEmitter emitter, SseEmitter.SseEventBuilder event) {
+        try {
+            emitter.send(event);
+        } catch (Exception e) {
+            log.debug("[SSE] user emitter dead userId={} errorType={}", userId, e.getClass().getSimpleName());
+            removeUserEmitter(userId, emitter);
+        }
+    }
+
+    private void replace(SseEmitter old) {
+        try {
+            old.send(SseEmitter.event().name("replaced").data(EMPTY_JSON));
+        } catch (Exception e) {
+            log.debug("[SSE] replaced event failed errorType={}", e.getClass().getSimpleName());
+        }
+        try {
+            old.complete();
+        } catch (Exception e) {
+            log.debug("[SSE] complete replaced emitter failed errorType={}", e.getClass().getSimpleName());
+        }
+    }
+
+    private void removeUserEmitter(String userId, SseEmitter emitter) {
+        userEmitters.computeIfPresent(userId, (k, q) -> {
+            q.remove(emitter);
+            return q.isEmpty() ? null : q;
+        });
+    }
 
     // ── Folder asset-status SSE ───────────────────────────────────────────────
 

@@ -16,6 +16,7 @@ import com.file.service.filesharing.core.exceptions.specException.UserBusinessEx
 import com.file.service.filesharing.core.utils.StringUtils;
 import com.mongodb.client.result.UpdateResult;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
 import org.example.filesharing.entities.dtos.access.AccessSettingsRequestDTO;
 import org.example.filesharing.entities.dtos.access.GrantRequestDTO;
@@ -32,6 +33,7 @@ import org.example.filesharing.services.AccessGrantService;
 import org.example.filesharing.services.AccessService;
 import org.example.filesharing.services.AuditLogService;
 import org.example.filesharing.services.AuditService;
+import org.example.filesharing.services.NotificationDispatchService;
 import org.example.filesharing.services.ProjectService;
 import org.example.filesharing.utils.ProofTokenUtils;
 import org.example.filesharing.utils.access.AccessContext;
@@ -53,6 +55,7 @@ import java.util.Objects;
  * Ghi grant/thanh vien/cai dat bang lenh atomic theo dung path (design 5.2), khong save() ca document.
  * Kiem quyen qua AccessService; xoa thanh vien project tai dung logic cua ProjectServiceImpl (T7, T12).
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AccessGrantServiceImpl implements AccessGrantService {
@@ -68,6 +71,7 @@ public class AccessGrantServiceImpl implements AccessGrantService {
     private final MongoTemplate mongoTemplate;
     private final AuditService auditService;
     private final AuditLogService auditLogService;
+    private final NotificationDispatchService notificationDispatchService;
 
     @Override
     public void addGrant(String type, String id, GrantRequestDTO request) {
@@ -83,6 +87,7 @@ public class AccessGrantServiceImpl implements AccessGrantService {
         String target = findUserIdByEmail(request.getEmail());
         String me = auditService.getCurrentUserId();
         Instant now = Instant.now();
+        boolean notifyNewMember = false;
 
         if (ref.type() == ResourceRef.Type.PROJECT) {
             // da la thanh vien thi khong doi gi; khong ghi folder nao
@@ -92,8 +97,10 @@ public class AccessGrantServiceImpl implements AccessGrantService {
                     .addedBy(me)
                     .addedAt(now)
                     .build();
-            write(ProjectEntity.class, ref.id(), Criteria.where("collaborators.userId").ne(target),
+            UpdateResult added = write(ProjectEntity.class, ref.id(), Criteria.where("collaborators.userId").ne(target),
                     new Update().push("collaborators", entry));
+            // chi bao khi that su them moi (da la thanh vien thi khong khop dieu kien) va khong tu them chinh minh
+            notifyNewMember = added.getModifiedCount() > 0 && !target.equals(me);
         } else {
             // grant viaLink duoc thay bang grant thuong (design 3.5); 2 lenh vi $pull va $push cung path xung dot
             write(FolderEntity.class, ref.id(), null,
@@ -103,6 +110,19 @@ public class AccessGrantServiceImpl implements AccessGrantService {
                     new Update().push("grants", grant));
         }
         audit(ref, AuditAction.PERMISSION_CHANGE, "userId", target, "role", role.name());
+        if (notifyNewMember) {
+            notifyProjectMemberAdded(ref.id(), target, me, role, now);
+        }
+    }
+
+    // loi thong bao khong duoc lam hong addGrant
+    private void notifyProjectMemberAdded(String projectId, String target, String me, AccessRole role, Instant now) {
+        try {
+            notificationDispatchService.notifyProjectMemberAdded(projectId, target, me, role, now);
+        } catch (RuntimeException e) {
+            log.warn("project member notification failed projectId={} userId={} errorType={}",
+                    projectId, target, e.getClass().getSimpleName());
+        }
     }
 
     @Override

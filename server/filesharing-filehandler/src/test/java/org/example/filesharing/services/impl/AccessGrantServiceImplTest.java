@@ -27,6 +27,7 @@ import org.example.filesharing.repositories.UserRepo;
 import org.example.filesharing.services.AccessService;
 import org.example.filesharing.services.AuditLogService;
 import org.example.filesharing.services.AuditService;
+import org.example.filesharing.services.NotificationDispatchService;
 import org.example.filesharing.services.ProjectService;
 import org.example.filesharing.utils.access.AccessContext;
 import org.example.filesharing.utils.access.Action;
@@ -73,6 +74,7 @@ class AccessGrantServiceImplTest {
     private AuditService auditService;
     private AuditLogService auditLogService;
     private FolderRepo folderRepo;
+    private NotificationDispatchService notificationDispatchService;
     private AccessGrantServiceImpl service;
 
     @BeforeEach
@@ -84,8 +86,9 @@ class AccessGrantServiceImplTest {
         auditService = mock(AuditService.class);
         auditLogService = mock(AuditLogService.class);
         folderRepo = mock(FolderRepo.class);
+        notificationDispatchService = mock(NotificationDispatchService.class);
         service = new AccessGrantServiceImpl(accessService, projectService, mock(ProjectRepo.class),
-                folderRepo, userRepo, mongoTemplate, auditService, auditLogService);
+                folderRepo, userRepo, mongoTemplate, auditService, auditLogService, notificationDispatchService);
 
         when(auditService.getCurrentUserId()).thenReturn(CALLER);
         when(userRepo.findByEmail(TARGET_EMAIL)).thenReturn(Optional.of(UserEntity.builder().userId(TARGET).build()));
@@ -704,5 +707,64 @@ class AccessGrantServiceImplTest {
         service.updateLink(F1, req);
 
         assertNull(savedLink().getAllowDownload());
+    }
+
+    // ---------- thong bao khi them thanh vien project ----------
+
+    @Test
+    void addingNewProjectMemberNotifiesTarget() {
+        callerHas(ResourceRef.project(PX), AccessRole.OWNER);
+        ArgumentCaptor<Instant> at = ArgumentCaptor.forClass(Instant.class);
+
+        service.addGrant("project", PX, invite("VIEWER"));
+
+        verify(notificationDispatchService).notifyProjectMemberAdded(eq(PX), eq(TARGET), eq(CALLER),
+                eq(AccessRole.VIEWER), at.capture());
+        // cung thoi diem da ghi vao collaborators.addedAt
+        ArgumentCaptor<UpdateDefinition> update = ArgumentCaptor.forClass(UpdateDefinition.class);
+        verify(mongoTemplate).updateFirst(any(Query.class), update.capture(), eq(ProjectEntity.class));
+        Object pushed = ((Document) update.getValue().getUpdateObject().get("$push")).get("collaborators");
+        assertEquals(at.getValue(), ((ProjectCollaborator) pushed).getAddedAt());
+    }
+
+    @Test
+    void existingProjectMemberIsNotNotified() {
+        callerHas(ResourceRef.project(PX), AccessRole.OWNER);
+        when(mongoTemplate.updateFirst(any(Query.class), any(UpdateDefinition.class), any(Class.class)))
+                .thenReturn(UpdateResult.acknowledged(0, 0L, null));
+
+        service.addGrant("project", PX, invite("VIEWER"));
+
+        verifyNoInteractions(notificationDispatchService);
+    }
+
+    @Test
+    void addingSelfIsNotNotified() {
+        callerHas(ResourceRef.project(PX), AccessRole.OWNER);
+        when(auditService.getCurrentUserId()).thenReturn(TARGET);
+
+        service.addGrant("project", PX, invite("VIEWER"));
+
+        verifyNoInteractions(notificationDispatchService);
+    }
+
+    @Test
+    void folderGrantIsNotNotified() {
+        callerHas(ResourceRef.folder(F1), AccessRole.OWNER);
+
+        service.addGrant("folder", F1, invite("VIEWER"));
+
+        verifyNoInteractions(notificationDispatchService);
+    }
+
+    @Test
+    void notificationFailureDoesNotFailAddGrant() {
+        callerHas(ResourceRef.project(PX), AccessRole.OWNER);
+        doThrow(new IllegalStateException("boom")).when(notificationDispatchService)
+                .notifyProjectMemberAdded(any(), any(), any(), any(), any());
+
+        service.addGrant("project", PX, invite("VIEWER"));
+
+        verify(notificationDispatchService).notifyProjectMemberAdded(any(), any(), any(), any(), any());
     }
 }

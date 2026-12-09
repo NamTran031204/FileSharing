@@ -1,9 +1,9 @@
-import { BellOutlined } from '@ant-design/icons';
 import { observer } from 'mobx-react-lite';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from './LanguageSwitcher.tsx';
+import NotificationBell from './NotificationBell.tsx';
 import { useStore } from '../../../store';
 import UserAvatar from '../common/UserAvatar.tsx';
 import logo from '../../../assets/logo/logo2k.png';
@@ -43,10 +43,7 @@ const AppHeader = observer(({routes = ROUTER_CONFIG}: AppHeaderProps) => {
 
         <div className="flex items-center gap-4">
           <LanguageSwitcher />
-          {/* Notifications */}
-          <button className="p-2 hover:bg-primary/10 rounded-lg transition-all text-primary active:opacity-80 scale-95">
-            <BellOutlined className="text-lg" />
-          </button>
+          <NotificationBell />
 
           {/* User Avatar */}
           {adminSide ? (

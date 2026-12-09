@@ -125,5 +125,15 @@
     "noDescription": "No description",
     "cannotLoadProjects": "Cannot load projects",
     "createProjectFailed": "Create project failed"
+  },
+  "notification": {
+    "title": "Notifications",
+    "bellLabel": "Notifications, {{count}} unread",
+    "markAllRead": "Mark all as read",
+    "empty": "No notifications yet",
+    "loadError": "Could not load notifications",
+    "retry": "Retry",
+    "loadMore": "Load more",
+    "unread": "Unread"
   }
 }

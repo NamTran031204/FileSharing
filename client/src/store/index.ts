@@ -5,7 +5,7 @@ import AssetStore from './assetStore';
 import {UploadManagerStore} from './uploadManagerStore';
 import ImageReviewStore from './imageReviewStore';
 import { createContext, useContext } from 'react';
-// import NotificationStore from './notificationStore';
+import NotificationStore from './notificationStore';
 
 const sessionStore = new SessionStore();
 
@@ -16,7 +16,7 @@ export const rootStore = {
     assetStore: new AssetStore(),
     uploadManagerStore: new UploadManagerStore(),
     imageReviewStore: new ImageReviewStore(),
-    // notificationStore: new NotificationStore()
+    notificationStore: new NotificationStore(),
 };
 export type TRootStore = typeof rootStore;
 const RootStoreContext = createContext<null | TRootStore>(null);

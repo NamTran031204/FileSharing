@@ -1,341 +1,157 @@
 package org.example.filesharing.services.impl;
 
-import lombok.RequiredArgsConstructor;
 import com.file.service.filesharing.core.entity.PageRequestDto;
 import com.file.service.filesharing.core.entity.PageResult;
-import org.example.filesharing.entities.dtos.notification.NotificationCreateUpdateDTO;
-import org.example.filesharing.entities.dtos.notification.NotificationFilterDTO;
-import com.file.service.filesharing.core.entity.models.notification.NotificationContext;
-import com.file.service.filesharing.core.entity.models.notification.NotificationDelivery;
 import com.file.service.filesharing.core.entity.models.NotificationEntity;
-import com.file.service.filesharing.core.enums.DeliveryStatus;
 import com.file.service.filesharing.core.exceptions.ErrorCode;
 import com.file.service.filesharing.core.exceptions.specException.FileBusinessException;
 import com.file.service.filesharing.core.exceptions.specException.UserBusinessException;
-import org.example.filesharing.repositories.NotificationRepo;
+import com.mongodb.client.result.UpdateResult;
+import lombok.RequiredArgsConstructor;
+import org.example.filesharing.entities.dtos.notification.MyNotificationFilterDTO;
+import org.example.filesharing.entities.dtos.notification.NotificationResponseDTO;
 import org.example.filesharing.services.AuditService;
 import org.example.filesharing.services.NotificationService;
-import org.example.filesharing.services.baseService.BaseAuditService;
-import com.file.service.filesharing.core.utils.StringUtils;
-import org.springframework.data.domain.PageRequest;
+import org.example.filesharing.services.NotificationSignal;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.regex.Pattern;
 
-import static com.file.service.filesharing.core.utils.StringUtils.requireNormalized;
-import static com.file.service.filesharing.core.utils.StringUtils.trimToNull;
-
+/**
+ * Thong bao cua chinh nguoi dung: moi truy van gan userId lay tu JWT.
+ * Dem chua doc va danh sach dung chung visibleCriteria de so chuong khong lech danh sach.
+ */
 @Service
 @RequiredArgsConstructor
-public class NotificationServiceImpl extends BaseAuditService<NotificationEntity> implements NotificationService {
+public class NotificationServiceImpl implements NotificationService {
 
-    private final NotificationRepo notificationRepo;
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 50;
+
     private final MongoTemplate mongoTemplate;
     private final AuditService auditService;
+    private final NotificationSignal notificationSignal;
 
     @Override
-    @Transactional
-    public NotificationEntity createNewNotification(NotificationCreateUpdateDTO dto) {
-        validateCreatePayload(dto);
+    public PageResult<NotificationResponseDTO> getMyPage(PageRequestDto<MyNotificationFilterDTO> dto) {
+        PageRequestDto<MyNotificationFilterDTO> request = dto != null ? dto : new PageRequestDto<>();
+        Sort sort = parseSort(request.getSorting());
+        String userId = auditService.getCurrentUserId();
 
+        Criteria criteria = visibleCriteria(userId);
+        if (request.getFilter() != null && request.getFilter().getIsRead() != null) {
+            criteria.and("isRead").is(request.getFilter().getIsRead());
+        }
+        Query query = Query.query(criteria);
+        long total = mongoTemplate.count(query, NotificationEntity.class);
+
+        int size = request.getMaxResultCount() == null || request.getMaxResultCount() <= 0
+                ? DEFAULT_PAGE_SIZE : Math.min(request.getMaxResultCount(), MAX_PAGE_SIZE);
+        int skip = request.getSkipCount() == null || request.getSkipCount() < 0 ? 0 : request.getSkipCount();
+        query.with(sort).skip(skip).limit(size);
+
+        List<NotificationResponseDTO> data = mongoTemplate.find(query, NotificationEntity.class).stream()
+                .map(NotificationServiceImpl::toDto)
+                .toList();
+        return PageResult.<NotificationResponseDTO>builder().totalCount(total).data(data).build();
+    }
+
+    @Override
+    public long countMyUnread() {
+        Criteria criteria = visibleCriteria(auditService.getCurrentUserId()).and("isRead").is(false);
+        return mongoTemplate.count(Query.query(criteria), NotificationEntity.class);
+    }
+
+    @Override
+    public NotificationResponseDTO getMine(String notificationId) {
+        NotificationEntity entity = mongoTemplate.findOne(
+                byId(auditService.getCurrentUserId(), requireId(notificationId)), NotificationEntity.class);
+        if (entity == null) {
+            throw new FileBusinessException(ErrorCode.NOT_FOUND);
+        }
+        return toDto(entity);
+    }
+
+    @Override
+    public void markRead(String notificationId) {
+        String userId = auditService.getCurrentUserId();
+        String id = requireId(notificationId);
+        Query unread = Query.query(visibleCriteria(userId).and("_id").is(id).and("isRead").is(false));
+        UpdateResult result = mongoTemplate.updateFirst(unread, readUpdate(), NotificationEntity.class);
+        if (result.getModifiedCount() > 0) {
+            notificationSignal.sync(userId);
+            return;
+        }
+        // da doc thi khong doi gi; khong thuoc nguoi dung hay khong ton tai deu tra NOT_FOUND (khong lo ton tai)
+        if (!mongoTemplate.exists(byId(userId, id), NotificationEntity.class)) {
+            throw new FileBusinessException(ErrorCode.NOT_FOUND);
+        }
+    }
+
+    @Override
+    public long markAllRead() {
+        String userId = auditService.getCurrentUserId();
+        Query unread = Query.query(visibleCriteria(userId).and("isRead").is(false));
+        long modified = mongoTemplate.updateMulti(unread, readUpdate(), NotificationEntity.class).getModifiedCount();
+        if (modified > 0) {
+            notificationSignal.sync(userId);
+        }
+        return modified;
+    }
+
+    // dieu kien hien thi dung chung: cua nguoi dung, chua xoa, chua het han (TTL cua Mongo tre ~60s nen loc them)
+    private static Criteria visibleCriteria(String userId) {
+        return Criteria.where("userId").is(userId)
+                .and("isActive").is(true)
+                .orOperator(Criteria.where("expiresAt").is(null), Criteria.where("expiresAt").gt(Instant.now()));
+    }
+
+    private static Query byId(String userId, String id) {
+        return Query.query(visibleCriteria(userId).and("_id").is(id));
+    }
+
+    private static Update readUpdate() {
         Instant now = Instant.now();
-
-        NotificationEntity entity = NotificationEntity.builder()
-                .userId(resolveTargetUserId(dto.getUserId()))
-                .type(dto.getType())
-                .title(requireNormalized(dto.getTitle(), "title is required"))
-                .message(requireNormalized(dto.getMessage(), "message is required"))
-                .link(trimToNull(dto.getLink()))
-                .context(normalizeContext(dto.getContext()))
-                .isRead(Boolean.TRUE.equals(dto.getIsRead()))
-                .readAt(Boolean.TRUE.equals(dto.getIsRead()) ? now : null)
-                .deliveryStatus(normalizeDeliveryStatus(dto.getDeliveryStatus()))
-                .expiresAt(dto.getExpiresAt())
-                .build();
-
-        buildAudit(entity, true);
-        return notificationRepo.save(entity);
+        return new Update().set("isRead", true).set("readAt", now).set("updatedAt", now);
     }
 
-    @Override
-    @Transactional
-    public NotificationEntity updateNotificationDetail(NotificationCreateUpdateDTO dto) {
-        validateUpdatePayload(dto);
-
-        NotificationEntity entity = getActiveNotificationOrThrow(dto.getNotificationId().trim());
-        ensureNotificationOwner(entity);
-
-        if (StringUtils.isNotNullOrBlank(dto.getUserId()) && !dto.getUserId().trim().equals(entity.getUserId())) {
-            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "userId is immutable");
-        }
-
-        if (dto.getType() != null) {
-            entity.setType(dto.getType());
-        }
-
-        if (dto.getTitle() != null) {
-            entity.setTitle(requireNormalized(dto.getTitle(), "title cannot be blank"));
-        }
-
-        if (dto.getMessage() != null) {
-            entity.setMessage(requireNormalized(dto.getMessage(), "message cannot be blank"));
-        }
-
-        if (dto.getLink() != null) {
-            entity.setLink(trimToNull(dto.getLink()));
-        }
-
-        if (dto.getContext() != null) {
-            entity.setContext(normalizeContext(dto.getContext()));
-        }
-
-        if (dto.getDeliveryStatus() != null) {
-            entity.setDeliveryStatus(normalizeDeliveryStatus(dto.getDeliveryStatus()));
-        }
-
-        if (dto.getIsRead() != null) {
-            boolean isRead = dto.getIsRead();
-            entity.setIsRead(isRead);
-            if (isRead) {
-                entity.setReadAt(entity.getReadAt() != null ? entity.getReadAt() : Instant.now());
-            } else {
-                entity.setReadAt(null);
-            }
-        }
-
-        if (dto.getExpiresAt() != null) {
-            entity.setExpiresAt(dto.getExpiresAt());
-        }
-
-        buildAudit(entity, false);
-
-        return notificationRepo.save(entity);
-    }
-
-    @Override
-    public PageResult<NotificationEntity> getNotificationPage(PageRequestDto<NotificationFilterDTO> dto) {
-        PageRequestDto<NotificationFilterDTO> pageRequest = dto != null ? dto : new PageRequestDto<>();
-        NotificationFilterDTO filter = pageRequest.getFilter();
-
-        Query query = new Query();
-        query.addCriteria(Criteria.where("isActive").is(true));
-
-        String targetUserId = resolveFilterUserId(filter);
-        query.addCriteria(Criteria.where("userId").is(targetUserId));
-
-        if (filter != null) {
-            if (filter.getType() != null) {
-                query.addCriteria(Criteria.where("type").is(filter.getType()));
-            }
-
-            if (filter.getIsRead() != null) {
-                query.addCriteria(Criteria.where("isRead").is(filter.getIsRead()));
-            }
-
-            if (StringUtils.isNotNullOrBlank(filter.getAssetId())) {
-                query.addCriteria(Criteria.where("context.assetId").is(filter.getAssetId().trim()));
-            }
-
-            if (StringUtils.isNotNullOrBlank(filter.getActorId())) {
-                query.addCriteria(Criteria.where("context.actorId").is(filter.getActorId().trim()));
-            }
-
-            if (filter.getInAppStatus() != null) {
-                query.addCriteria(Criteria.where("deliveryStatus.inApp").is(filter.getInAppStatus()));
-            }
-
-            if (filter.getEmailStatus() != null) {
-                query.addCriteria(Criteria.where("deliveryStatus.email").is(filter.getEmailStatus()));
-            }
-
-            if (filter.getFromCreatedAt() != null || filter.getToCreatedAt() != null) {
-                Criteria createdAtCriteria = Criteria.where("createdAt");
-                if (filter.getFromCreatedAt() != null && filter.getToCreatedAt() != null) {
-                    query.addCriteria(createdAtCriteria.gte(filter.getFromCreatedAt()).lte(filter.getToCreatedAt()));
-                } else if (filter.getFromCreatedAt() != null) {
-                    query.addCriteria(createdAtCriteria.gte(filter.getFromCreatedAt()));
-                } else {
-                    query.addCriteria(createdAtCriteria.lte(filter.getToCreatedAt()));
-                }
-            }
-
-            if (StringUtils.isNotNullOrBlank(filter.getKeyword())) {
-                String escapedKeyword = Pattern.quote(filter.getKeyword().trim());
-                Criteria titleCriteria = Criteria.where("title").regex(escapedKeyword, "i");
-                Criteria messageCriteria = Criteria.where("message").regex(escapedKeyword, "i");
-                query.addCriteria(new Criteria().orOperator(titleCriteria, messageCriteria));
-            }
-        }
-
-        long totalCount = mongoTemplate.count(query, NotificationEntity.class);
-
-        int maxResultCount = pageRequest.getMaxResultCount() == null || pageRequest.getMaxResultCount() <= 0
-                ? 10
-                : pageRequest.getMaxResultCount();
-        int skipCount = pageRequest.getSkipCount() == null || pageRequest.getSkipCount() < 0
-                ? 0
-                : pageRequest.getSkipCount();
-        int pageIndex = skipCount / maxResultCount;
-
-        Sort sort = parseSortFromRequest(pageRequest.getSorting());
-        query.with(PageRequest.of(pageIndex, maxResultCount, sort));
-
-        List<NotificationEntity> data = mongoTemplate.find(query, NotificationEntity.class);
-
-        return PageResult.<NotificationEntity>builder()
-                .totalCount(totalCount)
-                .data(data)
-                .build();
-    }
-
-    @Override
-    public NotificationEntity getNotificationById(String notificationId) {
-        if (StringUtils.isNullOrBlank(notificationId)) {
+    private static String requireId(String notificationId) {
+        if (notificationId == null || notificationId.isBlank()) {
             throw new UserBusinessException(ErrorCode.BAD_REQUEST, "notificationId is required");
         }
-
-        NotificationEntity entity = getActiveNotificationOrThrow(notificationId.trim());
-        ensureNotificationOwner(entity);
-        return entity;
+        return notificationId.trim();
     }
 
-    @Override
-    @Transactional
-    public String deleteNotification(String notificationId) {
-        if (StringUtils.isNullOrBlank(notificationId)) {
-            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "notificationId is required");
-        }
-
-        NotificationEntity entity = getActiveNotificationOrThrow(notificationId.trim());
-        ensureNotificationOwner(entity);
-
-        entity.setIsActive(false);
-        notificationRepo.save(entity);
-
-        return "Notification deleted successfully";
-    }
-
-    private void validateCreatePayload(NotificationCreateUpdateDTO dto) {
-        if (dto == null) {
-            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "Request body is required");
-        }
-
-        if (dto.getType() == null) {
-            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "type is required");
-        }
-
-        requireNormalized(dto.getTitle(), "title is required");
-        requireNormalized(dto.getMessage(), "message is required");
-    }
-
-    private void validateUpdatePayload(NotificationCreateUpdateDTO dto) {
-        if (dto == null) {
-            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "Request body is required");
-        }
-
-        if (StringUtils.isNullOrBlank(dto.getNotificationId())) {
-            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "notificationId is required");
-        }
-    }
-
-    private NotificationEntity getActiveNotificationOrThrow(String notificationId) {
-        return notificationRepo.findByNotificationIdAndIsActiveTrue(notificationId)
-                .orElseThrow(() -> new FileBusinessException(
-                        ErrorCode.FILE_NOT_FOUND,
-                        "Cannot find active notification with id: " + notificationId
-                ));
-    }
-
-    private String resolveTargetUserId(String userIdInput) {
-        if (StringUtils.isNotNullOrBlank(userIdInput)) {
-            return userIdInput.trim();
-        }
-        return auditService.getCurrentUserId();
-    }
-
-    private String resolveFilterUserId(NotificationFilterDTO filter) {
-        String currentUserId = auditService.getCurrentUserId();
-        if (filter == null || StringUtils.isNullOrBlank(filter.getUserId())) {
-            return currentUserId;
-        }
-
-        String inputUserId = filter.getUserId().trim();
-        if (!currentUserId.equals(inputUserId)) {
-            throw new FileBusinessException(ErrorCode.FILE_PERMISSION_ERROR);
-        }
-
-        return inputUserId;
-    }
-
-    private void ensureNotificationOwner(NotificationEntity entity) {
-        String currentUserId = auditService.getCurrentUserId();
-        if (!currentUserId.equals(entity.getUserId())) {
-            throw new FileBusinessException(ErrorCode.FILE_PERMISSION_ERROR);
-        }
-    }
-
-    private NotificationContext normalizeContext(NotificationContext context) {
-        if (context == null) {
-            return null;
-        }
-
-        return NotificationContext.builder()
-                .assetId(trimToNull(context.getAssetId()))
-                .assetName(trimToNull(context.getAssetName()))
-                .versionNumber(context.getVersionNumber())
-                .annotationId(trimToNull(context.getAnnotationId()))
-                .commentId(trimToNull(context.getCommentId()))
-                .reviewSessionId(trimToNull(context.getReviewSessionId()))
-                .actorId(trimToNull(context.getActorId()))
-                .actorName(trimToNull(context.getActorName()))
-                .build();
-    }
-
-    private NotificationDelivery normalizeDeliveryStatus(NotificationDelivery input) {
-        if (input == null) {
-            return NotificationDelivery.builder()
-                    .inApp(DeliveryStatus.PENDING)
-                    .email(DeliveryStatus.PENDING)
-                    .build();
-        }
-
-        DeliveryStatus inApp = input.getInApp() != null ? input.getInApp() : DeliveryStatus.PENDING;
-        DeliveryStatus email = input.getEmail() != null ? input.getEmail() : DeliveryStatus.PENDING;
-
-        return NotificationDelivery.builder()
-                .inApp(inApp)
-                .email(email)
-                .build();
-    }
-
-    private Sort parseSortFromRequest(String sorting) {
+    // chi cho sap xep theo createdAt (co index), field tuy y bi tu choi
+    private static Sort parseSort(String sorting) {
         if (sorting == null || sorting.isBlank()) {
-            return Sort.unsorted();
+            return Sort.by(Sort.Direction.DESC, "createdAt");
         }
-
-        String[] parts = sorting.split(",", 2);
-        if (parts.length < 2) {
-            return Sort.unsorted();
+        String[] parts = sorting.trim().split("\\s+");
+        if (parts.length <= 2 && "createdAt".equals(parts[0])) {
+            if (parts.length == 1 || "desc".equalsIgnoreCase(parts[1])) return Sort.by(Sort.Direction.DESC, "createdAt");
+            if ("asc".equalsIgnoreCase(parts[1])) return Sort.by(Sort.Direction.ASC, "createdAt");
         }
-
-        String directionRaw = parts[0].trim();
-        String field = parts[1].trim();
-        if (field.isEmpty()) {
-            return Sort.unsorted();
-        }
-
-        Sort.Direction direction = "DESC".equalsIgnoreCase(directionRaw)
-                ? Sort.Direction.DESC
-                : Sort.Direction.ASC;
-        return Sort.by(direction, field);
+        throw new UserBusinessException(ErrorCode.BAD_REQUEST, "sorting is not supported");
     }
 
-
+    private static NotificationResponseDTO toDto(NotificationEntity e) {
+        return NotificationResponseDTO.builder()
+                .notificationId(e.getNotificationId())
+                .type(e.getType())
+                .title(e.getTitle())
+                .message(e.getMessage())
+                .link(e.getLink())
+                .isRead(Boolean.TRUE.equals(e.getIsRead()))
+                .readAt(e.getReadAt())
+                .createdAt(e.getCreatedAt())
+                .actorName(e.getContext() == null ? null : e.getContext().getActorName())
+                .build();
+    }
 }
