@@ -996,6 +996,9 @@ export interface ProjectFilterDTO {
   userId?: string;
 
   /**  */
+  keyword?: string;
+
+  /**  */
   startDate?: Date;
 
   /**  */

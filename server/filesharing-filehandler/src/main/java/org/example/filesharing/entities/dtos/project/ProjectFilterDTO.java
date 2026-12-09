@@ -12,6 +12,9 @@ public class ProjectFilterDTO {
     private String email;
     private String userId;
 
+    // tim gan dung theo ten hoac ma du an, khong phan biet hoa thuong
+    private String keyword;
+
     // start or/and end
     private Instant startDate; // >= start date
     private Instant endDate; // <= endDate

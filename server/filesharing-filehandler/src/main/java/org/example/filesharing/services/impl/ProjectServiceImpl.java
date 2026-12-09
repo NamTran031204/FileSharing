@@ -42,6 +42,7 @@ import org.example.filesharing.utils.access.Action;
 import org.example.filesharing.utils.access.ResourceRef;
 import com.file.service.filesharing.core.utils.StringUtils;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -49,6 +50,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -225,7 +227,15 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         Query query = new Query();
         addScopeCriteria(query, filter);
 
-        query.addCriteria(Criteria.where("isActive").is(true));
+        Criteria active = Criteria.where("isActive").is(true);
+        if (filter != null && StringUtils.isNotNullOrBlank(filter.getKeyword())) {
+            // long vao criteria isActive vi query khong nhan 2 toan tu or o cap ngoai cung
+            String regex = Pattern.quote(filter.getKeyword().trim());
+            active.andOperator(new Criteria().orOperator(
+                    Criteria.where("projectName").regex(regex, "iu"),
+                    Criteria.where("projectCode").regex(regex, "iu")));
+        }
+        query.addCriteria(active);
 
         if (filter != null) {
 
@@ -249,6 +259,10 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
 
         long totalCount = mongoTemplate.count(query, ProjectEntity.class);
         query.with(pageRequest.getPageRequest());
+        if (pageRequest.getSort().getOrderFor("projectName") != null) {
+            // sap xep ten theo bang chu cai tieng viet, khong tach hoa thuong
+            query.collation(Collation.of("vi"));
+        }
         List<ProjectEntity> projects = mongoTemplate.find(query, ProjectEntity.class);
 
         return PageResult.<ProjectEntity>builder()

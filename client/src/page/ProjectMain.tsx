@@ -1,13 +1,12 @@
 import {
     FileSearchOutlined,
-    FilterOutlined,
     PlusOutlined,
     SearchOutlined,
     SortAscendingOutlined,
 } from '@ant-design/icons';
-import {Button, Empty, Input, Skeleton, Space, Tabs, message} from 'antd';
+import {Button, Empty, Input, Pagination, Select, Skeleton, Space, Tabs, message} from 'antd';
 import {observer} from 'mobx-react-lite';
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {ProjectControllerService} from '../api/api/ProjectControllerService';
 import {type ProjectDetailDTO, type ProjectEntity, type ProjectStatus} from '../api/api/index.defs';
@@ -19,7 +18,24 @@ import CommonLayout from "../layout/CommonLayout.tsx";
 import {useStore} from '../store';
 import i18n from '../i18n';
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 10;
+const TRASH_PAGE_SIZE = 24;
+
+// projectId lam khoa phu de phan trang on dinh khi trung ten hoac trung thoi gian
+const SORTS = {
+    updated: 'updatedAt desc,projectId asc',
+    nameAsc: 'projectName asc,projectId asc',
+    nameDesc: 'projectName desc,projectId asc',
+};
+
+interface ListQuery {
+    keyword: string;
+    status?: ProjectStatus;
+    sort: keyof typeof SORTS;
+    page: number;
+}
+
+const DEFAULT_QUERY: ListQuery = {keyword: '', sort: 'updated', page: 1};
 
 const formatProjectDate = (value?: Date) => {
     if (!value) {
@@ -100,7 +116,12 @@ const TrashRow = ({project, onChanged}: {project: ProjectEntity; onChanged: () =
 const ProjectMain = observer(function ProjectMain() {
     const navigate = useNavigate();
     const {sessionStore} = useStore();
+    // searchKeyword la chu dang go, query.keyword la chu da bam tim
     const [searchKeyword, setSearchKeyword] = useState('');
+    const [query, setQuery] = useState<ListQuery>(DEFAULT_QUERY);
+    const [total, setTotal] = useState(0);
+    const [activeTotal, setActiveTotal] = useState(0);
+    const latestRequest = useRef(0);
     const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
     const [isCreatingProject, setIsCreatingProject] = useState(false);
     const [projects, setProjects] = useState<ProjectOverviewCardProps[]>([]);
@@ -114,7 +135,7 @@ const ProjectMain = observer(function ProjectMain() {
             setIsLoadingTrash(true);
             const response = await ProjectControllerService.getPage({
                 body: {
-                    maxResultCount: PAGE_SIZE,
+                    maxResultCount: TRASH_PAGE_SIZE,
                     skipCount: 0,
                     sorting: 'trashedAt desc',
                     filter: {status: 'ARCHIVED' as ProjectStatus},
@@ -137,53 +158,60 @@ const ProjectMain = observer(function ProjectMain() {
     };
 
     const loadProjects = async () => {
+        // bo qua phan hoi cu khi nguoi dung doi dieu kien lien tiep
+        const requestId = ++latestRequest.current;
         try {
             setIsLoadingProjects(true);
 
             const response = await ProjectControllerService.getPage({
                 body: {
                     maxResultCount: PAGE_SIZE,
-                    skipCount: 0,
-                    sorting: 'updatedAt desc',
-                    filter: {},
+                    skipCount: (query.page - 1) * PAGE_SIZE,
+                    sorting: SORTS[query.sort],
+                    filter: {keyword: query.keyword || undefined, status: query.status},
                 },
             });
 
             if (!response?.isSuccessful) {
                 throw new Error(response?.message || i18n.t('layout:projectMain.cannotLoadProjects'));
             }
+            if (requestId !== latestRequest.current) return;
 
             const items = response.data?.data ?? [];
+            const count = Number(response.data?.totalCount ?? 0);
+            // trang hien tai het du lieu (vua xoa muc cuoi) thi lui 1 trang
+            if (items.length === 0 && query.page > 1) {
+                setQuery({...query, page: query.page - 1});
+                return;
+            }
             setProjects(items.map(mapProjectToCard));
+            setTotal(count);
+            if (!query.keyword && !query.status) setActiveTotal(count);
         } catch (error) {
+            if (requestId !== latestRequest.current) return;
             console.error('Failed to load projects:', error);
             message.error(i18n.t('layout:projectMain.khongTheTaiDanhSach'));
             setProjects([]);
+            setTotal(0);
         } finally {
-            setIsLoadingProjects(false);
+            if (requestId === latestRequest.current) setIsLoadingProjects(false);
         }
     };
 
     useEffect(() => {
         void loadProjects();
+    }, [query]);
+
+    useEffect(() => {
         void loadTrash();
     }, []);
 
-    const filteredProjects = useMemo(() => {
-        const normalizedKeyword = searchKeyword.trim().toLowerCase();
+    const handleSearch = () => setQuery({...query, keyword: searchKeyword.trim(), page: 1});
 
-        if (!normalizedKeyword) {
-            return projects;
-        }
-
-        return projects.filter((project) => {
-            const searchableText = [project.title, project.code, project.description, project.ownerEmail]
-                .join(' ')
-                .toLowerCase();
-
-            return searchableText.includes(normalizedKeyword);
-        });
-    }, [projects, searchKeyword]);
+    const clearFilters = () => {
+        setSearchKeyword('');
+        setQuery({...DEFAULT_QUERY, sort: query.sort});
+    };
 
     const handleCreateProject = async (values: CreateProjectFormValues) => {
         setIsCreatingProject(true);
@@ -224,7 +252,7 @@ const ProjectMain = observer(function ProjectMain() {
                             <div>
                                 <h1 className="text-4xl font-extrabold tracking-tighter text-foreground">{i18n.t('layout:projectMain.projectList')}</h1>
                                 <p className="mt-1 text-sm font-medium text-muted-foreground">
-                                    {i18n.t('layout:projectMain.youHave')} <span className="font-semibold text-primary">{i18n.t('project:trash.activeCount', {count: projects.length})}</span>
+                                    {i18n.t('layout:projectMain.youHave')} <span className="font-semibold text-primary">{i18n.t('project:trash.activeCount', {count: activeTotal})}</span>
                                 </p>
                             </div>
 
@@ -263,30 +291,58 @@ const ProjectMain = observer(function ProjectMain() {
 
                         {tab === 'projects' && <>
                         <section className="mb-8 rounded-2xl border border-border/40 bg-card p-5">
-                            <div className="flex flex-col gap-4 md:flex-row md:items-center">
-                                <div className="flex-1">
+                            <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center">
+                                <div className="flex-1 md:min-w-72">
                                     <Input
                                         size="large"
                                         value={searchKeyword}
                                         onChange={(event) => setSearchKeyword(event.target.value)}
+                                        onPressEnter={handleSearch}
                                         prefix={<SearchOutlined className="text-muted-foreground"/>}
                                         placeholder={i18n.t('layout:projectMain.searchByProjectNameCode')}
                                         className="rounded-xl"
                                     />
                                 </div>
 
-                                <Space>
-                                    <Button icon={<FilterOutlined/>}>{i18n.t('layout:projectMain.filter')}</Button>
-                                    <Button icon={<SortAscendingOutlined/>}>{i18n.t('layout:projectMain.sort')}</Button>
+                                <Space wrap>
+                                    <Select<ProjectStatus>
+                                        size="large"
+                                        allowClear
+                                        value={query.status}
+                                        onChange={(status) => setQuery({...query, status, page: 1})}
+                                        placeholder={i18n.t('layout:projectMain.status')}
+                                        aria-label={i18n.t('layout:projectMain.status')}
+                                        className="w-48"
+                                        options={(['ACTIVE', 'COMPLETED'] as ProjectStatus[]).map((value) => ({
+                                            value,
+                                            label: i18n.t(value === 'ACTIVE' ? 'project:projectOverviewCard.active' : 'project:projectOverviewCard.completed'),
+                                        }))}
+                                    />
+                                    <Select<ListQuery['sort']>
+                                        size="large"
+                                        value={query.sort}
+                                        onChange={(sort) => setQuery({...query, sort, page: 1})}
+                                        prefix={<SortAscendingOutlined/>}
+                                        aria-label={i18n.t('layout:projectMain.sort')}
+                                        className="w-48"
+                                        options={[
+                                            {value: 'updated', label: i18n.t('layout:projectMain.sortUpdated')},
+                                            {value: 'nameAsc', label: i18n.t('layout:projectMain.sortNameAsc')},
+                                            {value: 'nameDesc', label: i18n.t('layout:projectMain.sortNameDesc')},
+                                        ]}
+                                    />
+                                    <Button size="large" type="primary" icon={<SearchOutlined/>} onClick={handleSearch}>
+                                        {i18n.t('layout:projectMain.search')}
+                                    </Button>
                                 </Space>
                             </div>
                         </section>
 
                         <section className="space-y-5">
                             {!isLoadingProjects &&
-                                filteredProjects.map((project) => (
+                                projects.map((project) => (
                                     <ProjectOverviewCard
-                                        key={project.code}
+                                        key={project.projectId ?? project.code}
                                         {...project}
                                         actions={project.projectId ? (
                                             <ProjectActionsMenu
@@ -316,7 +372,7 @@ const ProjectMain = observer(function ProjectMain() {
                                 </div>
                             )}
 
-                            {!isLoadingProjects && filteredProjects.length === 0 && (
+                            {!isLoadingProjects && projects.length === 0 && (
                                 <div className="rounded-2xl border border-border/30 bg-card px-6 py-16">
                                     <Empty
                                         image={<FileSearchOutlined className="text-5xl text-muted-foreground"/>}
@@ -326,13 +382,24 @@ const ProjectMain = observer(function ProjectMain() {
                                             </span>
                                         }
                                     >
-                                        <Button type="link" className="font-semibold" onClick={() => setSearchKeyword('')}>
-                                            Clear all filters
+                                        <Button type="link" className="font-semibold" onClick={clearFilters}>
+                                            {i18n.t('layout:projectMain.clearFilters')}
                                         </Button>
                                     </Empty>
                                 </div>
                             )}
                         </section>
+
+                        {total > PAGE_SIZE && (
+                            <Pagination
+                                className="mt-6 justify-center"
+                                current={query.page}
+                                pageSize={PAGE_SIZE}
+                                total={total}
+                                showSizeChanger={false}
+                                onChange={(page) => setQuery({...query, page})}
+                            />
+                        )}
                         </>}
                     </div>
                 </main>
