@@ -610,10 +610,13 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         ProjectEntity project = getProjectOrThrow(folder.getProjectId());
         accessService.require(ResourceRef.folder(folder.getFolderId()), Action.TRASH);
         ensureNoAncestorInTrash(folder);
+        // chup truoc khi applyRestoreAudit xoa trashedAt
+        Instant rootTrashedAt = folder.getTrashedAt();
 
         List<FolderEntity> descendants = folderRepo.findByAncestorIdsContaining(folder.getFolderId())
                 .stream()
                 .filter(f -> Boolean.TRUE.equals(f.getIsActive()) && Boolean.TRUE.equals(f.getIsTrash()))
+                .filter(f -> trashedTogether(rootTrashedAt, f))
                 .toList();
 
         List<FolderEntity> toRestore = new ArrayList<>(descendants.size() + 1);
@@ -635,6 +638,7 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         List<AssetEntity> assetsToRestore = assetRepo.findByFolderIdInAndIsActiveTrue(folderIds)
                 .stream()
                 .filter(a -> Boolean.TRUE.equals(a.getIsTrash()))
+                .filter(a -> trashedTogether(rootTrashedAt, a))
                 .toList();
         for (AssetEntity asset : assetsToRestore) {
             applyRestoreAudit(asset);
@@ -1012,6 +1016,13 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         entity.setTrashedAt(trashedAt);
         entity.setUpdateBy(auditService.getCurrentUserId());
         entity.setUpdateByEmail(auditService.getCurrentUserEmail());
+    }
+
+    // archiveFolder ghi cung mot trashedAt cho folder goc, folder con va asset; muc bo thung rac rieng co trashedAt khac
+    // trashedAt null (du lieu cu) thi khong loc, giu hanh vi cu
+    private static boolean trashedTogether(Instant rootTrashedAt, EntityAuditBase item) {
+        return rootTrashedAt == null || item.getTrashedAt() == null
+                || rootTrashedAt.equals(item.getTrashedAt());
     }
 
     private void applyRestoreAudit(EntityAuditBase entity) {

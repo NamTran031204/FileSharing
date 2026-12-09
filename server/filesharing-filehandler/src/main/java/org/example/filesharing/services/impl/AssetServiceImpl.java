@@ -372,6 +372,8 @@ public class AssetServiceImpl extends BaseAuditService<AssetEntity> implements A
         AssetEntity asset = getAssetOrThrow(assetId);
         ensureAssetPermission(asset, Action.DELETE_PERMANENT);
 
+        // asset da o thung rac thi project da bi tru luc bo vao thung rac, khong tru lan 2
+        boolean wasTrash = Boolean.TRUE.equals(asset.getIsTrash());
         softDeleteAudit(asset);
         assetRepo.save(asset);
 
@@ -385,12 +387,19 @@ public class AssetServiceImpl extends BaseAuditService<AssetEntity> implements A
             metadataRepo.saveAll(versions);
         }
 
-        ProjectEntity project = getProjectOrThrow(asset.getProjectId());
-        incrementProjectAssetCount(project, -1);
+        if (!wasTrash) {
+            incrementProjectAssetCount(getProjectOrThrow(asset.getProjectId()), -1);
+        }
 
         if (StringUtils.isNotNullOrBlank(asset.getFolderId())) {
-            FolderEntity folder = getActiveFolderOrThrow(asset.getFolderId());
-            incrementFolderAssetCount(folder, -1);
+            FolderEntity folder = folderRepo.findById(asset.getFolderId()).orElse(null);
+            if (folder != null && Boolean.TRUE.equals(folder.getIsActive())) {
+                // asset tu bo thung rac: folder da bi tru roi. asset trash theo folder: folder chua bi tru
+                boolean folderAlreadyDecremented = wasTrash && !Boolean.TRUE.equals(folder.getIsTrash());
+                if (!folderAlreadyDecremented) {
+                    incrementFolderAssetCount(folder, -1);
+                }
+            }
         }
 
         writeAssetAuditLog(asset, AuditAction.DELETE);
