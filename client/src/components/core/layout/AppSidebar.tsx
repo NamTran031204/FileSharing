@@ -158,7 +158,7 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
                     flex items-center gap-3 py-3 rounded-lg
                     font-inter text-sm tracking-wide uppercase font-semibold
                     transition-all duration-200
-                    ${isExpanded ? 'px-4 translate-x-1' : 'px-0 justify-center'}
+                    ${isExpanded ? 'px-4 translate-x-1 text-left' : 'px-0 justify-center'}
                     ${isActive
                                       ? 'text-primary-dark font-bold border-r-4 border-primary bg-accent/20'
                                       : 'text-muted-foreground hover:text-primary-dark hover:bg-accent/10'
