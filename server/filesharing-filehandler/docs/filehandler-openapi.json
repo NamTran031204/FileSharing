@@ -6680,7 +6680,7 @@
       },
       "NotificationType" : {
         "type" : "string",
-        "enum" : [ "NEW_COMMENT", "MENTION", "STATUS_CHANGE", "NEW_VERSION", "REVIEW_INVITATION", "ANNOTATION_RESOLVED", "DEADLINE_REMINDER", "PROOF_SUBMITTED", "PROJECT_MEMBER_ADDED" ]
+        "enum" : [ "NEW_COMMENT", "MENTION", "STATUS_CHANGE", "NEW_VERSION", "REVIEW_INVITATION", "ANNOTATION_RESOLVED", "DEADLINE_REMINDER", "PROOF_SUBMITTED", "PROJECT_MEMBER_ADDED", "COMMENT_REPLY", "ROLE_CHANGED" ]
       },
       "PageResultNotificationResponseDTO" : {
         "type" : "object",

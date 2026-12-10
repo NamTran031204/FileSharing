@@ -46,6 +46,7 @@ public class AnnotationsServiceImpl extends BaseAuditService<AnnotationsEntity> 
     private final MongoTemplate mongoTemplate;
     private final UserRepo userRepo;
     private final AssetAccessService assetAccessService;
+    private final ActivityNotificationService activityNotificationService;
 
     private static final Sort SORT_BY_CREATED_AT_ASC = Sort.by(Sort.Direction.ASC, "createdAt");
 
@@ -120,6 +121,7 @@ public class AnnotationsServiceImpl extends BaseAuditService<AnnotationsEntity> 
                 .annotation(saved)
                 .build();
         publishSseAfterCommit(saved.getAssetId(), createdEvent);
+        activityNotificationService.commentCreated(saved);
 
         // 10. Tra ve — enrich authorName so the REST response includes the display name
         enrichWithAuthorName(saved);
@@ -173,8 +175,8 @@ public class AnnotationsServiceImpl extends BaseAuditService<AnnotationsEntity> 
         //     // TODO: gui notification
         // }
 
-        // 12. TODO: gui notification cho authorId cua root comment
-        // notify parentAnnotation root author about new reply
+        // 12. bao cho tac gia comment duoc tra loi truc tiep
+        activityNotificationService.commentReplied(saved, parentAnnotation.getAuthorId());
 
         // Broadcast realtime SSE event — dinh kem replyCount chinh xac tu DB (after transaction commit)
         String replyActorId = auditService.getCurrentUserId();
@@ -292,6 +294,7 @@ public class AnnotationsServiceImpl extends BaseAuditService<AnnotationsEntity> 
                 .annotation(resolved)
                 .build();
         publishSseAfterCommit(resolved.getAssetId(), resolvedEvent);
+        activityNotificationService.commentResolved(resolved, auditService.getCurrentUserId());
 
         return resolved;
     }

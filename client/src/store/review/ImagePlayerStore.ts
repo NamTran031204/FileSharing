@@ -31,13 +31,13 @@ export class ImagePlayerStore {
     });
   }
 
-  async fetchImageData(assetId: string): Promise<void> {
+  async fetchImageData(assetId: string, versionNumber?: number): Promise<void> {
     runInAction(() => {
       this.isImageLoading = true;
       this.imageError = null;
     });
     try {
-      const response = await ImageDataControllerService.imageData({ assetId });
+      const response = await ImageDataControllerService.imageData({ assetId, versionNumber });
       if (!response?.isSuccessful) throw new Error(response?.message ?? i18n.t('message:imageLoadFailed'));
       runInAction(() => { this.imageData = response.data ?? null; });
     } catch (err: unknown) {

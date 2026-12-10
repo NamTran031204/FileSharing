@@ -55,9 +55,9 @@ const ImageReviewPage = observer(() => {
 
   useEffect(() => {
     if (!assetId) return;
-    store.player.fetchImageData(assetId);
+    store.player.fetchImageData(assetId, versionParam ? parseInt(versionParam, 10) : undefined);
     return () => { store.player.reset(); store.compare.reset(); };
-  }, [assetId, store.player, store.compare]);
+  }, [assetId, versionParam, store.player, store.compare]);
 
   useEffect(() => {
     if (!bgImage || !store.imageData?.dimensions?.width || !store.imageData?.dimensions?.height) return;

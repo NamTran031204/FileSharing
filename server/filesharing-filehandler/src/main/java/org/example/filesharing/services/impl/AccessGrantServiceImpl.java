@@ -48,6 +48,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -72,6 +73,7 @@ public class AccessGrantServiceImpl implements AccessGrantService {
     private final AuditService auditService;
     private final AuditLogService auditLogService;
     private final NotificationDispatchService notificationDispatchService;
+    private final ActivityNotificationService activityNotificationService;
 
     @Override
     public void addGrant(String type, String id, GrantRequestDTO request) {
@@ -131,6 +133,7 @@ public class AccessGrantServiceImpl implements AccessGrantService {
         AccessContext caller = accessService.require(ref, Action.MANAGE_ACCESS);
         AccessRole role = parseRole(request == null ? null : request.getRole(), ref.type());
         requireNotAbove(caller, ref, userId);
+        AccessRole oldRole = directRole(ref, userId);
 
         UpdateResult result;
         if (ref.type() == ResourceRef.Type.PROJECT) {
@@ -148,6 +151,10 @@ public class AccessGrantServiceImpl implements AccessGrantService {
             throw new FileBusinessException(ErrorCode.NOT_FOUND, "grant not found");
         }
         audit(ref, AuditAction.PERMISSION_CHANGE, "userId", userId, "role", role.name());
+        // dat lai vai tro cu thi khong bao; tu doi vai tro do notifier bo qua
+        if (role != oldRole) {
+            activityNotificationService.roleChanged(ref, userId, auditService.getCurrentUserId(), role, Instant.now());
+        }
     }
 
     @Override
@@ -355,6 +362,19 @@ public class AccessGrantServiceImpl implements AccessGrantService {
             throw new UserBusinessException(ErrorCode.BAD_REQUEST, "role vuot pham vi cap cua " + type.name().toLowerCase());
         }
         return role;
+    }
+
+    // vai tro cap truc tiep tai tai nguyen nay, khong tinh ke thua va link
+    private AccessRole directRole(ResourceRef ref, String userId) {
+        if (ref.type() == ResourceRef.Type.PROJECT) {
+            return projectRepo.findById(ref.id()).map(ProjectEntity::getCollaborators).orElse(List.of()).stream()
+                    .filter(c -> userId != null && userId.equals(c.getUserId()) && c.getRole() != null)
+                    .map(ProjectCollaborator::getRole).findFirst().orElse(null);
+        }
+        return folderRepo.findById(ref.id()).map(FolderEntity::getGrants).orElse(List.of()).stream()
+                .filter(x -> userId != null && userId.equals(x.getUserId())
+                        && !Boolean.TRUE.equals(x.getViaLink()) && x.getRole() != null)
+                .map(AccessGrant::getRole).findFirst().orElse(null);
     }
 
     // cung nghia ProjectServiceImpl.requireNotAbove, them luat khong sua owner

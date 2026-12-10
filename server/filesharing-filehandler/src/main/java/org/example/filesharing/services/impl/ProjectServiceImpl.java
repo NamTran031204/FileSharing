@@ -34,6 +34,7 @@ import org.example.filesharing.repositories.UserRepo;
 import org.example.filesharing.services.AccessService;
 import org.example.filesharing.services.AuditLogService;
 import org.example.filesharing.services.AuditService;
+import org.example.filesharing.services.NotificationDispatchService;
 import org.example.filesharing.services.ProjectService;
 import org.example.filesharing.services.baseService.BaseAuditService;
 import org.example.filesharing.utils.access.AccessContext;
@@ -55,6 +56,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implements ProjectService {
 
     private final ProjectRepo projectRepo;
@@ -64,6 +66,7 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
     private final AuditService auditService;
     private final AuditLogService auditLogService;
     private final AccessService accessService;
+    private final NotificationDispatchService notificationDispatchService;
 
     @Override
     public ProjectCheckResponseDTO checkProject(ProjectCheckInputDTO inputDTO) {
@@ -126,6 +129,7 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         buildAudit(project, true);
         ProjectEntity savedProject = projectRepo.save(project);
         writeCreateProjectAuditLog(savedProject);
+        notifyInitialMembers(savedProject);
         return savedProject;
     }
 
@@ -729,6 +733,20 @@ public class ProjectServiceImpl extends BaseAuditService<ProjectEntity> implemen
         dto.setChanges(changes);
 
         auditLogService.createAuditLog(dto);
+    }
+
+    // thanh vien them luc tao project; addedAt giu nguyen de trung khoa voi NotificationReconcileJob
+    private void notifyInitialMembers(ProjectEntity project) {
+        for (ProjectCollaborator c : project.getCollaborators()) {
+            if (c.getUserId().equals(c.getAddedBy())) continue;
+            try {
+                notificationDispatchService.notifyProjectMemberAdded(project.getProjectId(), c.getUserId(),
+                        c.getAddedBy(), c.getRole(), c.getAddedAt());
+            } catch (RuntimeException e) {
+                log.warn("project member notification failed projectId={} userId={} errorType={}",
+                        project.getProjectId(), c.getUserId(), e.getClass().getSimpleName());
+            }
+        }
     }
 
     // chi dung khi tao project; role cua collaborator do client gui theo pham vi cap project (VIEWER..MANAGER)

@@ -76,6 +76,8 @@ class AccessGrantServiceImplTest {
     private FolderRepo folderRepo;
     private NotificationDispatchService notificationDispatchService;
     private AccessGrantServiceImpl service;
+    private ActivityNotificationService activityNotificationService;
+    private ProjectRepo projectRepo;
 
     @BeforeEach
     void setUp() {
@@ -87,8 +89,11 @@ class AccessGrantServiceImplTest {
         auditLogService = mock(AuditLogService.class);
         folderRepo = mock(FolderRepo.class);
         notificationDispatchService = mock(NotificationDispatchService.class);
-        service = new AccessGrantServiceImpl(accessService, projectService, mock(ProjectRepo.class),
-                folderRepo, userRepo, mongoTemplate, auditService, auditLogService, notificationDispatchService);
+        activityNotificationService = mock(ActivityNotificationService.class);
+        projectRepo = mock(ProjectRepo.class);
+        service = new AccessGrantServiceImpl(accessService, projectService, projectRepo,
+                folderRepo, userRepo, mongoTemplate, auditService, auditLogService, notificationDispatchService,
+                activityNotificationService);
 
         when(auditService.getCurrentUserId()).thenReturn(CALLER);
         when(userRepo.findByEmail(TARGET_EMAIL)).thenReturn(Optional.of(UserEntity.builder().userId(TARGET).build()));
@@ -766,5 +771,38 @@ class AccessGrantServiceImplTest {
         service.addGrant("project", PX, invite("VIEWER"));
 
         verify(notificationDispatchService).notifyProjectMemberAdded(any(), any(), any(), any(), any());
+    }
+
+    // ---------- thong bao khi doi vai tro ----------
+
+    private void targetHasProjectRole(AccessRole current) {
+        callerHas(ResourceRef.project(PX), AccessRole.OWNER);
+        when(accessService.resolve(ResourceRef.project(PX), TARGET)).thenReturn(ctx(current));
+        when(projectRepo.findById(PX)).thenReturn(Optional.of(ProjectEntity.builder().projectId(PX)
+                .collaborators(List.of(ProjectCollaborator.builder().userId(TARGET).role(current).build()))
+                .build()));
+    }
+
+    @Test
+    void changingRoleNotifiesTarget() {
+        targetHasProjectRole(AccessRole.VIEWER);
+
+        service.changeRole("project", PX, TARGET, role("EDITOR"));
+
+        verify(activityNotificationService).roleChanged(eq(ResourceRef.project(PX)), eq(TARGET), eq(CALLER),
+                eq(AccessRole.EDITOR), any(Instant.class));
+    }
+
+    @Test
+    void sameRoleOrMissingGrantIsNotNotified() {
+        targetHasProjectRole(AccessRole.EDITOR);
+        service.changeRole("project", PX, TARGET, role("EDITOR"));
+
+        when(mongoTemplate.updateFirst(any(Query.class), any(UpdateDefinition.class), any(Class.class)))
+                .thenReturn(UpdateResult.acknowledged(0, 0L, null));
+        assertThrows(FileBusinessException.class,
+                () -> service.changeRole("project", PX, TARGET, role("VIEWER")));
+
+        verifyNoInteractions(activityNotificationService);
     }
 }

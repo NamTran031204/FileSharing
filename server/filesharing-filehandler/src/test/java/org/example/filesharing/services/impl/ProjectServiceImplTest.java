@@ -66,6 +66,7 @@ class ProjectServiceImplTest {
     private MongoTemplate mongoTemplate;
     private ProjectRepo projectRepo;
     private UserRepo userRepo;
+    private org.example.filesharing.services.NotificationDispatchService notificationDispatchService;
     private ProjectServiceImpl service;
     private ProjectEntity project;
 
@@ -77,8 +78,10 @@ class ProjectServiceImplTest {
         auditService = mock(AuditService.class);
         mongoTemplate = mock(MongoTemplate.class);
         auditLogService = mock(AuditLogService.class);
+        notificationDispatchService = mock(org.example.filesharing.services.NotificationDispatchService.class);
         service = new ProjectServiceImpl(projectRepo, userRepo, mock(ReviewSessionRepo.class),
-                mongoTemplate, auditService, auditLogService, accessService);
+                mongoTemplate, auditService, auditLogService, accessService,
+                notificationDispatchService);
 
         project = ProjectEntity.builder().projectId(PX).ownerId(OWNER).status(ProjectStatus.ACTIVE)
                 .collaborators(new ArrayList<>(List.of(
@@ -430,6 +433,10 @@ class ProjectServiceImplTest {
         assertEquals(MEMBER, saved.getCollaborators().get(1).getUserId());
         assertEquals(AccessRole.COMMENTER, saved.getCollaborators().get(1).getRole());
         assertEquals(Boolean.TRUE, saved.getSettings().getViewersCanDownload());
+        // chi bao thanh vien moi, khong bao owner, dung dung addedAt da luu
+        verify(notificationDispatchService).notifyProjectMemberAdded(saved.getProjectId(), MEMBER, OWNER,
+                AccessRole.COMMENTER, saved.getCollaborators().get(1).getAddedAt());
+        verifyNoMoreInteractions(notificationDispatchService);
     }
 
     @Test
