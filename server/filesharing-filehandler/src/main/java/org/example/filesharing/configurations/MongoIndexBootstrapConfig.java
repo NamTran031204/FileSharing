@@ -40,6 +40,7 @@ public class MongoIndexBootstrapConfig {
             applyCommentThreadsIndexes();
             applyReviewSessionsIndexes();
             applyProcessingJobsIndexes();
+            applyNotificationDeliveriesIndexes();
             applyAuditLogsIndexes();
             applyNotificationsIndexes();
             applyUploadSessionsIndexes();
@@ -264,6 +265,16 @@ public class MongoIndexBootstrapConfig {
         applyTtlIndex("processing_jobs", ops,
                 new Index().on("createdAt", Sort.Direction.ASC).named("createdAt_1"),
                 "createdAt_1", runtimeSettings.duration(SettingKey.RETENTION_PROCESSING_JOBS));
+    }
+
+    // lich su gui thong bao/email (do notification service ghi): unique dedupKey + TTL 30 ngay tren sentAt (gom ca toEmail)
+    private void applyNotificationDeliveriesIndexes() {
+        IndexOperations ops = mongoTemplate.indexOps("notification_deliveries");
+        ops.createIndex(new Index().on("dedupKey", Sort.Direction.ASC).unique()
+                .named("uq_notification_deliveries_dedup"));
+        applyTtlIndex("notification_deliveries", ops,
+                new Index().on("sentAt", Sort.Direction.ASC).named("sentAt_1"),
+                "sentAt_1", Duration.ofDays(30));
     }
 
     // index TTL da co thi doi expireAfterSeconds bang collMod (createIndex lai se loi IndexOptionsConflict)

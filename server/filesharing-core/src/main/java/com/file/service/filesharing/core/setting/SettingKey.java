@@ -111,12 +111,17 @@ public enum SettingKey {
     MAIL_PASSWORD("mail.password", MAIL, STRING, "", LIVE, true, "GMAIL_APP_PASSWORD", null),
     MAIL_AUTH("mail.auth", MAIL, BOOL, "true", LIVE),
     MAIL_STARTTLS("mail.starttls", MAIL, BOOL, "true", LIVE),
+    // kieu bao mat; khi khong co override thi suy tu mail.starttls (xem MailSenderFactory.security)
+    MAIL_SECURITY("mail.security", MAIL, ENUM, "STARTTLS", LIVE, "NONE,SSL,STARTTLS"),
     MAIL_CONNECTION_TIMEOUT("mail.connection-timeout", MAIL, DURATION, "10s", LIVE, 1, 600),
     MAIL_TIMEOUT("mail.timeout", MAIL, DURATION, "10s", LIVE, 1, 600),
     MAIL_WRITE_TIMEOUT("mail.write-timeout", MAIL, DURATION, "10s", LIVE, 1, 600),
     // mac dinh = mail.username khi trong
     MAIL_FROM_ADDRESS("mail.from-address", MAIL, STRING, "", LIVE, false, null, "mail.username"),
-    MAIL_FROM_NAME("mail.from-name", MAIL, STRING, "File Sharing Service", LIVE);
+    MAIL_FROM_NAME("mail.from-name", MAIL, STRING, "File Sharing Service", LIVE),
+    // cong tat gui mail (mac dinh bat de khong doi hanh vi cu) va gioi han toc do gui moi instance
+    MAIL_ENABLED("mail.enabled", MAIL, BOOL, "true", LIVE),
+    MAIL_RATE_LIMIT_PER_SECOND("mail.rate-limit-per-second", MAIL, INT, "5", LIVE, 1, 1000);
 
     private static final Map<String, SettingKey> BY_KEY =
             Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(SettingKey::key, Function.identity()));

@@ -86,6 +86,50 @@
     "mailConnect": "Test connection",
     "mailSend": "Send test email",
     "mailOk": "Success ({{ms}} ms)",
+    "smtp": {
+      "title": "SMTP email configuration",
+      "enabled": "Enable email sending",
+      "on": "On",
+      "off": "Off",
+      "host": "SMTP Host",
+      "port": "SMTP Port",
+      "security": "Security type",
+      "username": "Username",
+      "password": "Password",
+      "fromAddress": "Sender address",
+      "fromDisplayName": "Sender name",
+      "rateLimit": "Send limit",
+      "rateValue": "{{n}} emails/second",
+      "notSet": "Not set",
+      "modalTitle": "SMTP EMAIL CONFIGURATION",
+      "portHint": "No security 25 · SSL 465 · STARTTLS 587",
+      "rateLimitUnit": "Send limit (emails/second)",
+      "error": {
+        "passwordRequired": "SMTP password is required",
+        "invalid": {
+          "enabled": "Invalid value",
+          "host": "SMTP Host is invalid",
+          "port": "SMTP Port must be between 1 and 65535",
+          "security": "Select a security type",
+          "username": "Username must not be empty",
+          "fromAddress": "Sender address is invalid",
+          "toEmail": "Recipient email is invalid",
+          "rateLimitPerSecond": "Send limit must be between 1 and 1000"
+        }
+      },
+      "testButton": "Send test",
+      "testTitle": "SEND TEST EMAIL",
+      "toEmail": "Recipient email",
+      "send": "Send",
+      "testOk": "Test email sent ({{ms}} ms)",
+      "testFailed": "Test failed: {{error}}",
+      "passwordUnreadable": "Saved password cannot be read, please enter it again",
+      "securityOption": {
+        "NONE": "No security",
+        "SSL": "SSL",
+        "STARTTLS": "STARTTLS"
+      }
+    },
     "item": {
       "app_frontend_base_url": {
         "label": "Web app base URL",
@@ -374,6 +418,14 @@
       "mail_from_name": {
         "label": "Sender name",
         "desc": "Display name of the email sender"
+      },
+      "mail_enabled": {
+        "label": "Enable email sending",
+        "desc": "When off, no email is sent and the skip is only recorded in the delivery history"
+      },
+      "mail_rate_limit_per_second": {
+        "label": "Send rate limit per second",
+        "desc": "Maximum emails sent per second by each notification process"
       }
     },
     "fixedBadge": "Fixed by system",

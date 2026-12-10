@@ -77,6 +77,7 @@ public enum ErrorCode {
     ADMIN_PERMISSION_ESCALATION("5814", "Cannot grant or revoke permission beyond own permissions", HttpStatus.FORBIDDEN),
     ADMIN_TARGET_FORBIDDEN("5815", "Not allowed to act on this account", HttpStatus.FORBIDDEN),
     ADMIN_ROLE_TARGET_INVALID("5816", "Admin role cannot be assigned to this account", HttpStatus.BAD_REQUEST),
+    SMTP_PASSWORD_REQUIRED("5817", "SMTP password is required", HttpStatus.BAD_REQUEST),
 
     MONGO_ERROR("6100", "Mongo error", HttpStatus.INTERNAL_SERVER_ERROR),
     MAIL_MESSAGING_ERROR("6101", "Mail message error", HttpStatus.INTERNAL_SERVER_ERROR),

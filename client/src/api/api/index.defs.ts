@@ -297,6 +297,81 @@ export interface CommonResponseListAdminSettingItemDto {
   message?: string;
 }
 
+export interface AdminSmtpUpdateDto {
+  /**  */
+  enabled?: boolean;
+
+  /**  */
+  host?: string;
+
+  /**  */
+  port?: number;
+
+  /**  */
+  security?: string;
+
+  /**  */
+  username?: string;
+
+  /**  */
+  password?: string;
+
+  /**  */
+  fromAddress?: string;
+
+  /**  */
+  fromDisplayName?: string;
+
+  /**  */
+  rateLimitPerSecond?: number;
+}
+
+export interface AdminSmtpConfigDto {
+  /**  */
+  enabled?: boolean;
+
+  /**  */
+  host?: string;
+
+  /**  */
+  port?: number;
+
+  /**  */
+  security?: string;
+
+  /**  */
+  username?: string;
+
+  /**  */
+  hasPassword?: boolean;
+
+  /**  */
+  passwordUnreadable?: boolean;
+
+  /**  */
+  fromAddress?: string;
+
+  /**  */
+  fromDisplayName?: string;
+
+  /**  */
+  rateLimitPerSecond?: number;
+}
+
+export interface CommonResponseAdminSmtpConfigDto {
+  /**  */
+  isSuccessful?: boolean;
+
+  /**  */
+  data?: AdminSmtpConfigDto;
+
+  /**  */
+  code?: string;
+
+  /**  */
+  message?: string;
+}
+
 export interface AdminRoleUpsertDto {
   /**  */
   code?: string;
@@ -2564,9 +2639,27 @@ export interface CommonResponseAdminSettingItemDto {
   message?: string;
 }
 
-export interface AdminMailTestRequestDto {
+export interface AdminSmtpTestDto {
   /**  */
-  mode?: string;
+  host?: string;
+
+  /**  */
+  port?: number;
+
+  /**  */
+  security?: string;
+
+  /**  */
+  username?: string;
+
+  /**  */
+  password?: string;
+
+  /**  */
+  fromAddress?: string;
+
+  /**  */
+  fromDisplayName?: string;
 
   /**  */
   toEmail?: string;
@@ -2595,6 +2688,14 @@ export interface CommonResponseAdminMailTestResultDto {
 
   /**  */
   message?: string;
+}
+
+export interface AdminMailTestRequestDto {
+  /**  */
+  mode?: string;
+
+  /**  */
+  toEmail?: string;
 }
 
 export interface AdminRoleFilterDto {

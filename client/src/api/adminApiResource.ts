@@ -104,7 +104,11 @@ export const adminApi = {
         list: () => S.settings1(),
         updateGroup: S.settings,
         reset: S.reset,
-        mailTest: S.test,
+        // ten method do gen-api dat theo thu tu, doi chieu url sau moi lan sinh lai
+        mailTest: S.test1,
+        smtpTest: S.test,
+        smtpGet: S.smtp,
+        smtpUpdate: S.smtp1,
     },
     templates: {
         list: () => T.emailTemplates2(),

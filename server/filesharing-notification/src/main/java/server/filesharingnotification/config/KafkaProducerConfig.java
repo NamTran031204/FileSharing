@@ -5,6 +5,7 @@ import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.security.plain.PlainLoginModule;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -71,6 +72,21 @@ public class KafkaProducerConfig {
     @Bean
     public KafkaTemplate<String, EmailSenderRequestDto> emailSenderKafkaTemplate() {
         return new KafkaTemplate<>(emailSenderProducerFactory());
+    }
+
+    /** Template cho DLQ: gui lai payload goc dang JSON (dung SASL/timeout nhu producer hien co) */
+    @Bean(name = "emailDlqJsonKafkaTemplate")
+    public KafkaTemplate<Object, Object> emailDlqJsonKafkaTemplate() {
+        Map<String, Object> props = specConfigProducer(initConfig());
+        return new KafkaTemplate<>(new DefaultKafkaProducerFactory<>(props));
+    }
+
+    /** Template cho DLQ: gui lai byte[] goc cua ban ghi khong parse duoc */
+    @Bean(name = "emailDlqBytesKafkaTemplate")
+    public KafkaTemplate<String, byte[]> emailDlqBytesKafkaTemplate() {
+        Map<String, Object> props = specConfigProducer(initConfig());
+        props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class);
+        return new KafkaTemplate<>(new DefaultKafkaProducerFactory<>(props));
     }
 
     public Map<String, Object> initConfig() {

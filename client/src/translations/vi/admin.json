@@ -86,6 +86,50 @@
     "mailConnect": "Kiểm tra kết nối",
     "mailSend": "Gửi email thử",
     "mailOk": "Thành công ({{ms}} ms)",
+    "smtp": {
+      "title": "Cấu hình Email SMTP",
+      "enabled": "Bật gửi email",
+      "on": "Bật",
+      "off": "Tắt",
+      "host": "SMTP Host",
+      "port": "SMTP Port",
+      "security": "Kiểu bảo mật",
+      "username": "Username",
+      "password": "Mật khẩu",
+      "fromAddress": "Địa chỉ người gửi",
+      "fromDisplayName": "Tên người gửi",
+      "rateLimit": "Giới hạn gửi",
+      "rateValue": "{{n}} email/giây",
+      "notSet": "Chưa đặt",
+      "modalTitle": "CẤU HÌNH EMAIL SMTP",
+      "portHint": "Không bảo mật 25 · SSL 465 · STARTTLS 587",
+      "rateLimitUnit": "Giới hạn gửi (email/giây)",
+      "error": {
+        "passwordRequired": "Cần nhập mật khẩu SMTP",
+        "invalid": {
+          "enabled": "Giá trị không hợp lệ",
+          "host": "SMTP Host không hợp lệ",
+          "port": "SMTP Port phải từ 1 đến 65535",
+          "security": "Chọn kiểu bảo mật",
+          "username": "Username không được để trống",
+          "fromAddress": "Địa chỉ người gửi không hợp lệ",
+          "toEmail": "Email nhận không hợp lệ",
+          "rateLimitPerSecond": "Giới hạn gửi phải từ 1 đến 1000"
+        }
+      },
+      "testButton": "Gửi thử",
+      "testTitle": "GỬI THỬ EMAIL",
+      "toEmail": "Email nhận",
+      "send": "Gửi",
+      "testOk": "Gửi thử thành công ({{ms}} ms)",
+      "testFailed": "Gửi thử thất bại: {{error}}",
+      "passwordUnreadable": "Mật khẩu đã lưu không đọc được, cần nhập lại",
+      "securityOption": {
+        "NONE": "Không bảo mật",
+        "SSL": "SSL",
+        "STARTTLS": "STARTTLS"
+      }
+    },
     "item": {
       "app_frontend_base_url": {
         "label": "Địa chỉ giao diện web",
@@ -374,6 +418,14 @@
       "mail_from_name": {
         "label": "Tên người gửi",
         "desc": "Tên hiển thị của người gửi email"
+      },
+      "mail_enabled": {
+        "label": "Bật gửi email",
+        "desc": "Tắt thì hệ thống không gửi email nào và chỉ ghi nhận bỏ qua vào lịch sử gửi"
+      },
+      "mail_rate_limit_per_second": {
+        "label": "Giới hạn gửi mỗi giây",
+        "desc": "Số email tối đa được gửi mỗi giây trên mỗi tiến trình thông báo"
       }
     },
     "fixedBadge": "Cố định bởi hệ thống",

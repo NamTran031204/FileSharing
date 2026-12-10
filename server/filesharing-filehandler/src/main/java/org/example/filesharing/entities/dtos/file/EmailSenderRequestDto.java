@@ -35,4 +35,7 @@ public class EmailSenderRequestDto {
     /** vi | en; null thi producer tu dat theo Accept-Language cua request */
     private String locale;
 
+    /** khoa chong gui trung; luon do EmailProducer sinh, gia tri client gui len bi bo (khong @JsonIgnore vi phai di qua Kafka) */
+    private String dedupKey;
+
 }

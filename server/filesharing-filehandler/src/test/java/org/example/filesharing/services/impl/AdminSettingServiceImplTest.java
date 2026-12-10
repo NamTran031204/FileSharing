@@ -7,6 +7,7 @@ import com.file.service.filesharing.core.enums.AuditActorType;
 import com.file.service.filesharing.core.enums.AuditTargetType;
 import com.file.service.filesharing.core.exceptions.ErrorCode;
 import com.file.service.filesharing.core.exceptions.specException.FileBusinessException;
+import com.file.service.filesharing.core.mail.MailSenderFactory;
 import com.file.service.filesharing.core.setting.RuntimeSettings;
 import com.file.service.filesharing.core.setting.SettingCipher;
 import com.file.service.filesharing.core.setting.SettingGroup;
@@ -14,6 +15,10 @@ import com.file.service.filesharing.core.setting.SettingKey;
 import org.example.filesharing.entities.dtos.admin.AdminSettingGroupDto;
 import org.example.filesharing.entities.dtos.admin.AdminSettingItemDto;
 import org.example.filesharing.entities.dtos.admin.AdminSettingUpdateRequestDto;
+import org.example.filesharing.entities.dtos.admin.AdminSmtpConfigDto;
+import org.example.filesharing.entities.dtos.admin.AdminMailTestResultDto;
+import org.example.filesharing.entities.dtos.admin.AdminSmtpTestDto;
+import org.example.filesharing.entities.dtos.admin.AdminSmtpUpdateDto;
 import org.example.filesharing.entities.models.UserEntity;
 import org.example.filesharing.repositories.AuditLogRepo;
 import org.example.filesharing.services.AuditService;
@@ -55,6 +60,8 @@ class AdminSettingServiceImplTest {
     boolean cipherBroken;
     RuntimeSettings settings;
     AdminSettingServiceImpl service;
+    MailSenderFactory mailFactory;
+    MockEnvironment env;
 
     @BeforeEach
     void setUp() {
@@ -83,11 +90,13 @@ class AdminSettingServiceImplTest {
             db.remove(q.getQueryObject().get("_id"));
             return null;
         });
-        settings = new RuntimeSettings(mongo, cipher, new MockEnvironment(), Duration.ofSeconds(10));
+        env = new MockEnvironment();
+        settings = new RuntimeSettings(mongo, cipher, env, Duration.ofSeconds(10));
         settings.refresh();
         UserEntity actor = UserEntity.builder().userId("sa1").email("sa1@test.com").build();
         when(auditService.getCurrentUser()).thenReturn(actor);
-        service = new AdminSettingServiceImpl(mongo, settings, cipher, auditService, auditLogRepo);
+        mailFactory = spy(new MailSenderFactory(settings));
+        service = new AdminSettingServiceImpl(mongo, settings, cipher, auditService, auditLogRepo, mailFactory);
     }
 
     private AdminSettingUpdateRequestDto req(Map<String, String> values, String... clear) {
@@ -248,5 +257,263 @@ class AdminSettingServiceImplTest {
         // GET van chay duoc, khong can giai ma
         List<AdminSettingGroupDto> all = service.getAll();
         assertFalse(all.isEmpty());
+    }
+
+    // ---- getSmtp ----
+
+    @Test
+    void getSmtp_chuaCoMatKhau() {
+        AdminSmtpConfigDto d = service.getSmtp();
+        assertFalse(d.isHasPassword());
+        assertFalse(d.isPasswordUnreadable());
+        assertEquals("smtp.gmail.com", d.getHost());
+    }
+
+    @Test
+    void getSmtp_coOverrideMatKhau() {
+        service.updateGroup("MAIL", req(Map.of("mail.password", "pw1")), ORIGIN);
+        AdminSmtpConfigDto d = service.getSmtp();
+        assertTrue(d.isHasPassword());
+        assertFalse(d.isPasswordUnreadable());
+    }
+
+    @Test
+    void getSmtp_chiCoEnvDuPhong() {
+        env.setProperty("GMAIL_APP_PASSWORD", "envpw");
+        assertTrue(service.getSmtp().isHasPassword());
+    }
+
+    @Test
+    void getSmtp_matKhauKhongGiaiMaDuoc() {
+        service.updateGroup("MAIL", req(Map.of("mail.password", "pw1")), ORIGIN);
+        cipherBroken = true;
+        AdminSmtpConfigDto d = service.getSmtp();
+        assertTrue(d.isPasswordUnreadable());
+        assertFalse(d.isHasPassword());
+    }
+
+    @Test
+    void getSmtp_khongCoMailSecurity_suyTuStarttlsCu() {
+        service.updateGroup("MAIL", req(Map.of("mail.starttls", "false")), ORIGIN);
+        assertEquals("NONE", service.getSmtp().getSecurity());
+    }
+
+    // ---- updateSmtp ----
+
+    private AdminSmtpUpdateDto smtp(String password) {
+        return new AdminSmtpUpdateDto(true, "smtp.example.org", 587, "STARTTLS", "user@example.org", password,
+                "noreply@example.org", "Ten Hien Thi", 7);
+    }
+
+    private void seedPassword() {
+        service.updateGroup("MAIL", req(Map.of("mail.password", "old-pw")), ORIGIN);
+        clearInvocations(auditLogRepo);
+    }
+
+    private String invalidMessage(AdminSmtpUpdateDto dto) {
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.updateSmtp(dto));
+        assertEquals(ErrorCode.SETTING_INVALID_VALUE, e.getErrorCode());
+        return e.getMessage();
+    }
+
+    @Test
+    void updateSmtp_hopLe_ghiDu9KhoaVaAuditKhongLoMatKhau() {
+        AdminSmtpConfigDto out = service.updateSmtp(smtp("new-pw"));
+        for (String k : List.of("mail.enabled", "mail.host", "mail.port", "mail.security", "mail.username",
+                "mail.password", "mail.from-address", "mail.from-name", "mail.rate-limit-per-second")) {
+            assertTrue(db.containsKey(k), k);
+        }
+        assertFalse(db.containsKey("mail.starttls"));
+        assertTrue(db.get("mail.password").getValue().startsWith("FSENC1:"));
+        assertEquals("7", db.get("mail.rate-limit-per-second").getValue());
+        assertEquals("STARTTLS", out.getSecurity());
+        assertTrue(out.isHasPassword());
+
+        ArgumentCaptor<AuditLogEntity> cap = ArgumentCaptor.forClass(AuditLogEntity.class);
+        verify(auditLogRepo).save(cap.capture());
+        AuditLogEntity a = cap.getValue();
+        assertEquals(AuditAction.SETTING_UPDATED, a.getAction());
+        assertEquals("changed", a.getChanges().getAfter().get("mail_password"));
+        assertFalse(a.getChanges().getAfter().toString().contains("new-pw"));
+        assertFalse(a.getChanges().getBefore().toString().contains("new-pw"));
+    }
+
+    @Test
+    void updateSmtp_matKhauTrong_giuNguyenMatKhauDaLuu() {
+        seedPassword();
+        String before = db.get("mail.password").getValue();
+        service.updateSmtp(smtp(""));
+        assertEquals(before, db.get("mail.password").getValue());
+        assertEquals("smtp.example.org", db.get("mail.host").getValue());
+    }
+
+    @Test
+    void updateSmtp_chuaCoMatKhau_nemPasswordRequiredVaKhongGhiGi() {
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.updateSmtp(smtp(null)));
+        assertEquals(ErrorCode.SMTP_PASSWORD_REQUIRED, e.getErrorCode());
+        assertTrue(db.isEmpty());
+        verify(auditLogRepo, never()).save(any());
+    }
+
+    @Test
+    void updateSmtp_matKhauChiCoEnvDuPhong_duocGiuNguyen() {
+        env.setProperty("GMAIL_APP_PASSWORD", "envpw");
+        service.updateSmtp(smtp(""));
+        assertFalse(db.containsKey("mail.password"));
+        assertEquals("smtp.example.org", db.get("mail.host").getValue());
+    }
+
+    @Test
+    void updateSmtp_matKhauDaLuuKhongGiaiMaDuoc_nemPasswordRequiredVaKhongGhiGi() {
+        seedPassword();
+        cipherBroken = true;
+        Map<String, SystemSettingEntity> snapshot = new HashMap<>(db);
+        FileBusinessException e = assertThrows(FileBusinessException.class, () -> service.updateSmtp(smtp("")));
+        assertEquals(ErrorCode.SMTP_PASSWORD_REQUIRED, e.getErrorCode());
+        assertEquals(snapshot, db);
+        verify(auditLogRepo, never()).save(any());
+    }
+
+    @Test
+    void updateSmtp_giaTriSai_loiGanTenTruongVaKhongGhiGi() {
+        seedPassword();
+        Map<String, SystemSettingEntity> snapshot = new HashMap<>(db);
+        record Case(String field, java.util.function.Consumer<AdminSmtpUpdateDto> mutate) {}
+        List<Case> cases = List.of(
+                new Case("host", d -> d.setHost("")),
+                new Case("host", d -> d.setHost("a b")),
+                new Case("host", d -> d.setHost("a".repeat(256))),
+                new Case("port", d -> d.setPort(null)),
+                new Case("port", d -> d.setPort(0)),
+                new Case("port", d -> d.setPort(65536)),
+                new Case("security", d -> d.setSecurity("TLS")),
+                new Case("security", d -> d.setSecurity(null)),
+                new Case("username", d -> d.setUsername(" ")),
+                new Case("fromAddress", d -> d.setFromAddress("")),
+                new Case("fromAddress", d -> d.setFromAddress("abc")),
+                new Case("rateLimitPerSecond", d -> d.setRateLimitPerSecond(null)),
+                new Case("rateLimitPerSecond", d -> d.setRateLimitPerSecond(0)),
+                new Case("rateLimitPerSecond", d -> d.setRateLimitPerSecond(1001)),
+                new Case("enabled", d -> d.setEnabled(null)));
+        for (Case c : cases) {
+            AdminSmtpUpdateDto dto = smtp("");
+            c.mutate().accept(dto);
+            assertTrue(invalidMessage(dto).endsWith(": " + c.field()), c.field());
+        }
+        assertEquals(snapshot, db);
+        verify(auditLogRepo, never()).save(any());
+    }
+
+    @Test
+    void updateSmtp_tenNguoiGuiTrong_xoaOverrideDungMacDinh() {
+        service.updateGroup("MAIL", req(Map.of("mail.from-name", "Cu")), ORIGIN);
+        AdminSmtpUpdateDto dto = smtp("pw");
+        dto.setFromDisplayName(" ");
+        AdminSmtpConfigDto out = service.updateSmtp(dto);
+        assertFalse(db.containsKey("mail.from-name"));
+        assertEquals("File Sharing Service", out.getFromDisplayName());
+    }
+
+    @Test
+    void updateSmtp_cauHinhCuChiCoStarttls_luuMoiGhiMailSecurity() {
+        service.updateGroup("MAIL", req(Map.of("mail.starttls", "false")), ORIGIN);
+        assertEquals("NONE", service.getSmtp().getSecurity());
+        AdminSmtpConfigDto out = service.updateSmtp(smtp("pw"));
+        assertEquals("STARTTLS", db.get("mail.security").getValue());
+        assertEquals("STARTTLS", out.getSecurity());
+        assertEquals("false", db.get("mail.starttls").getValue());
+    }
+
+    // ---- testSmtp ----
+
+    // sender gia: khong cham mang, ghi lai thu hoac nem loi co chua host va mat khau
+    static class FakeSender extends org.springframework.mail.javamail.JavaMailSenderImpl {
+        jakarta.mail.internet.MimeMessage sent;
+        RuntimeException fail;
+
+        @Override
+        protected void doSend(jakarta.mail.internet.MimeMessage[] msgs, Object[] originals) {
+            if (fail != null) throw fail;
+            sent = msgs[0];
+        }
+    }
+
+    private AdminSmtpTestDto smtpTest(String password, String to) {
+        return new AdminSmtpTestDto("smtp.example.org", 465, "SSL", "user@example.org", password,
+                "noreply@example.org", "Ten Hien Thi", to);
+    }
+
+    private FakeSender stubSender() {
+        FakeSender s = new FakeSender();
+        doReturn(s).when(mailFactory).create(any(), anyInt(), any(), any(), any());
+        return s;
+    }
+
+    @Test
+    void testSmtp_thanhCong_khongGhiDbVaKhongAudit() throws Exception {
+        FakeSender s = stubSender();
+        AdminMailTestResultDto r = service.testSmtp(smtpTest("typed-pw", "to@example.org"));
+        assertTrue(r.isOk());
+        assertNull(r.getError());
+        assertEquals("SMTP test", s.sent.getSubject());
+        assertTrue(db.isEmpty());
+        verify(mongo, never()).save(any(SystemSettingEntity.class));
+        verify(auditLogRepo, never()).save(any());
+        ArgumentCaptor<String> pw = ArgumentCaptor.forClass(String.class);
+        verify(mailFactory).create(eq("smtp.example.org"), eq(465), eq("SSL"), eq("user@example.org"), pw.capture());
+        assertEquals("typed-pw", pw.getValue());
+    }
+
+    @Test
+    void testSmtp_matKhauTrong_dungMatKhauDaLuu() {
+        seedPassword();
+        stubSender();
+        assertTrue(service.testSmtp(smtpTest("", "to@example.org")).isOk());
+        ArgumentCaptor<String> pw = ArgumentCaptor.forClass(String.class);
+        verify(mailFactory).create(any(), anyInt(), any(), any(), pw.capture());
+        assertEquals("old-pw", pw.getValue());
+    }
+
+    @Test
+    void testSmtp_chayDuocKhiMailEnabledTat() {
+        service.updateGroup("MAIL", req(Map.of("mail.enabled", "false")), ORIGIN);
+        stubSender();
+        assertTrue(service.testSmtp(smtpTest("pw", "to@example.org")).isOk());
+    }
+
+    @Test
+    void testSmtp_emailNhanSaiHoacHostSai_nemTruocKhiGoiSmtp() {
+        stubSender();
+        FileBusinessException e1 = assertThrows(FileBusinessException.class, () -> service.testSmtp(smtpTest("pw", "abc")));
+        assertTrue(e1.getMessage().endsWith(": toEmail"));
+        FileBusinessException e2 = assertThrows(FileBusinessException.class, () -> service.testSmtp(smtpTest("pw", "")));
+        assertTrue(e2.getMessage().endsWith(": toEmail"));
+        AdminSmtpTestDto bad = smtpTest("pw", "to@example.org");
+        bad.setHost("a b");
+        FileBusinessException e3 = assertThrows(FileBusinessException.class, () -> service.testSmtp(bad));
+        assertTrue(e3.getMessage().endsWith(": host"));
+        verify(mailFactory, never()).create(any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void testSmtp_smtpLoi_errorChiCoTenLopKhongLoMatKhauHayHost() {
+        FakeSender s = stubSender();
+        s.fail = new org.springframework.mail.MailSendException("auth fail host smtp.example.org pw typed-pw");
+        AdminMailTestResultDto r = service.testSmtp(smtpTest("typed-pw", "to@example.org"));
+        assertFalse(r.isOk());
+        assertEquals("MAIL_TEST_FAILED: MailSendException", r.getError());
+        assertFalse(r.getError().contains("typed-pw"));
+        assertFalse(r.getError().contains("smtp.example.org"));
+        assertTrue(db.isEmpty());
+    }
+
+    @Test
+    void testSmtp_matKhauDaLuuKhongGiaiMaDuoc_okFalseVoiMaLoi() {
+        seedPassword();
+        cipherBroken = true;
+        stubSender();
+        AdminMailTestResultDto r = service.testSmtp(smtpTest("", "to@example.org"));
+        assertFalse(r.isOk());
+        assertEquals("SETTING_CIPHER_FAILED", r.getError());
     }
 }

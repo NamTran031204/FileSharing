@@ -29,7 +29,7 @@ class SettingValidatorTest {
     void catalogueKeysAreUniqueAndCounted() {
         Set<String> keys = new HashSet<>();
         for (SettingKey k : SettingKey.values()) assertTrue(keys.add(k.key()), k.key());
-        assertEquals(69, keys.size());
+        assertEquals(75, keys.size());
         assertTrue(SettingKey.MAIL_PASSWORD.secret());
         assertEquals(1, java.util.Arrays.stream(SettingKey.values()).filter(SettingKey::secret).count());
     }

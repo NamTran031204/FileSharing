@@ -37,7 +37,7 @@ public class EmailService {
 
     public void sendDownloadLinkViaEmail(EmailSenderRequestDto input) throws MessagingException {
         Instant startTime = Instant.now();
-        log.info("Starting to send email to: {}, fileName: {}", input.getToEmail(), input.getObjectName());
+        log.info("Starting to send email, fileName: {}", input.getObjectName());
         // link luon theo app.frontend-base-url, bo dau / cuoi de khong thanh //preview
         String link = settings.string(SettingKey.APP_FRONTEND_BASE_URL).replaceAll("/+$", "")
                 + "/preview/" + input.getShareToken();
@@ -50,7 +50,7 @@ public class EmailService {
 
     public void sendGoogleAccountLinkedEmail(EmailSenderRequestDto input) throws MessagingException {
         Instant startTime = Instant.now();
-        log.info("Starting to send google-linked warning email to: {}", input.getToEmail());
+        log.info("Starting to send google-linked warning email");
         send(EmailTemplateCode.GOOGLE_ACCOUNT_LINKED, input, Map.of("toEmail", nz(input.getToEmail())), startTime);
     }
 
@@ -70,13 +70,13 @@ public class EmailService {
             helper.setText(r.body(), true);
             mailSender.send(mimeMessage);
 
-            log.info("Email {} sent to {} in {} ms", code, input.getToEmail(),
-                    Duration.between(startTime, Instant.now()).toMillis());
+            log.info("Email {} sent in {} ms", code, Duration.between(startTime, Instant.now()).toMillis());
         } catch (UnsupportedEncodingException e) {
             throw new MessagingException("invalid from address");
         } catch (MessagingException e) {
-            log.error("Failed to send email {} to {} after {} ms: {}", code, input.getToEmail(),
-                    Duration.between(startTime, Instant.now()).toMillis(), e.getMessage());
+            // message JavaMail co the chua dia chi nguoi nhan nen chi log ten lop loi
+            log.error("Failed to send email {} after {} ms: {}", code,
+                    Duration.between(startTime, Instant.now()).toMillis(), e.getClass().getSimpleName());
             throw e;
         }
     }

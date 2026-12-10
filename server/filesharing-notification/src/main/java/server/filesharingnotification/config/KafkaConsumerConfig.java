@@ -6,18 +6,30 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.security.plain.PlainLoginModule;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.TopicPartition;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.KafkaOperations;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.ConsumerRecordRecoverer;
 import org.springframework.kafka.listener.ContainerProperties;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.serializer.DeserializationException;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
+import org.springframework.util.backoff.ExponentialBackOff;
 import server.filesharingnotification.entity.dto.EmailSenderRequestDto;
+import server.filesharingnotification.service.EmailRejectedException;
+import server.filesharingnotification.service.InvalidEmailException;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Slf4j
@@ -54,13 +66,45 @@ public class KafkaConsumerConfig {
         return new DefaultKafkaConsumerFactory<>(props);
     }
 
+    // lan thu lai: 2s, 4s, 8s (3 lan) roi vao DLQ, giong wifi EmailKafkaConfig
+    static final long BACKOFF_INITIAL_MS = 2_000L;
+    static final double BACKOFF_MULTIPLIER = 2.0;
+    static final int BACKOFF_MAX_ATTEMPTS = 3;
+
     @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, EmailSenderRequestDto> kafkaListenerContainerFactory() {
+    public ConcurrentKafkaListenerContainerFactory<String, EmailSenderRequestDto> kafkaListenerContainerFactory(
+            @Qualifier("emailDlqJsonKafkaTemplate") KafkaTemplate<Object, Object> dlqJsonTemplate,
+            @Qualifier("emailDlqBytesKafkaTemplate") KafkaTemplate<String, byte[]> dlqBytesTemplate,
+            @Value("${kafka.topics.notification_email_sender_dlq:notification_email_sender.dlq}") String dlqTopic) {
         ConcurrentKafkaListenerContainerFactory<String, EmailSenderRequestDto> factory = new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory());
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL);
         factory.setConcurrency(concurrency);
+
+        // ban ghi khong parse duoc: recoverer gui lai byte[] goc nen can template byte[], khong phai JSON
+        Map<Class<?>, KafkaOperations<?, ?>> templates = new LinkedHashMap<>();
+        templates.put(byte[].class, dlqBytesTemplate);
+        templates.put(Object.class, dlqJsonTemplate);
+        // partition -1: de producer tu chon, khong phu thuoc so partition cua topic goc
+        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(templates,
+                (record, ex) -> new TopicPartition(dlqTopic, -1));
+        factory.setCommonErrorHandler(errorHandler(recoverer));
         return factory;
+    }
+
+    static DefaultErrorHandler errorHandler(ConsumerRecordRecoverer recoverer) {
+        DefaultErrorHandler handler = new DefaultErrorHandler(recoverer, backOff());
+        handler.addNotRetryableExceptions(DeserializationException.class, InvalidEmailException.class,
+                EmailRejectedException.class);
+        // ack mode MANUAL: sau khi recoverer day vao DLQ thi container phai tu commit offset, neu khong se bi doc lai
+        handler.setCommitRecovered(true);
+        return handler;
+    }
+
+    static ExponentialBackOff backOff() {
+        ExponentialBackOff backOff = new ExponentialBackOff(BACKOFF_INITIAL_MS, BACKOFF_MULTIPLIER);
+        backOff.setMaxAttempts(BACKOFF_MAX_ATTEMPTS);
+        return backOff;
     }
 
     private Map<String, Object> configProps() {

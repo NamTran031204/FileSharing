@@ -166,6 +166,68 @@
         }
       }
     },
+    "/api/admin/settings/smtp" : {
+      "get" : {
+        "tags" : [ "admin-setting-controller" ],
+        "operationId" : "getSmtp",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseAdminSmtpConfigDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "admin-setting-controller" ],
+        "operationId" : "updateSmtp",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminSmtpUpdateDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseAdminSmtpConfigDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
     "/api/admin/roles/{id}" : {
       "get" : {
         "tags" : [ "admin-role-controller" ],
@@ -2761,6 +2823,43 @@
         }
       }
     },
+    "/api/admin/settings/smtp/test" : {
+      "post" : {
+        "tags" : [ "admin-setting-controller" ],
+        "operationId" : "testSmtp",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminSmtpTestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseAdminMailTestResultDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
     "/api/admin/settings/mail/test" : {
       "post" : {
         "tags" : [ "admin-setting-controller" ],
@@ -5323,6 +5422,94 @@
             "items" : {
               "$ref" : "#/components/schemas/AdminSettingItemDto"
             }
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdminSmtpUpdateDto" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "host" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "security" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "fromAddress" : {
+            "type" : "string"
+          },
+          "fromDisplayName" : {
+            "type" : "string"
+          },
+          "rateLimitPerSecond" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AdminSmtpConfigDto" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "host" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "security" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "hasPassword" : {
+            "type" : "boolean"
+          },
+          "passwordUnreadable" : {
+            "type" : "boolean"
+          },
+          "fromAddress" : {
+            "type" : "string"
+          },
+          "fromDisplayName" : {
+            "type" : "string"
+          },
+          "rateLimitPerSecond" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "CommonResponseAdminSmtpConfigDto" : {
+        "type" : "object",
+        "properties" : {
+          "isSuccessful" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminSmtpConfigDto"
           },
           "code" : {
             "type" : "string"
@@ -8313,10 +8500,29 @@
           }
         }
       },
-      "AdminMailTestRequestDto" : {
+      "AdminSmtpTestDto" : {
         "type" : "object",
         "properties" : {
-          "mode" : {
+          "host" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "security" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "fromAddress" : {
+            "type" : "string"
+          },
+          "fromDisplayName" : {
             "type" : "string"
           },
           "toEmail" : {
@@ -8352,6 +8558,17 @@
             "type" : "string"
           },
           "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AdminMailTestRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string"
+          },
+          "toEmail" : {
             "type" : "string"
           }
         }

@@ -19,4 +19,7 @@ public class EmailSenderRequestDto {
     /** vi | en; null (message cu) = vi */
     private String locale;
 
+    /** khoa chong gui trung do producer sinh; null (message cu) = khong chong trung */
+    private String dedupKey;
+
 }

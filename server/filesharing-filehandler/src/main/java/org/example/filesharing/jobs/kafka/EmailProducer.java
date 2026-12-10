@@ -7,6 +7,8 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 @Component
 public class EmailProducer {
 
@@ -20,6 +22,8 @@ public class EmailProducer {
         if (email.getLocale() == null) {
             email.setLocale(LocaleContextHolder.getLocale().getLanguage());
         }
-        emailSenderKafkaTemplate.send(notificationEmailSender, email);
+        // luon ghi de: DTO la body cua /send-email nen client khong duoc tu dat khoa de chan email cua nguoi khac
+        email.setDedupKey(UUID.randomUUID().toString());
+        emailSenderKafkaTemplate.send(notificationEmailSender, email.getDedupKey(), email);
     }
 }

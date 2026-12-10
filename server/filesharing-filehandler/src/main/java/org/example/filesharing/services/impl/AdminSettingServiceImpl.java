@@ -8,37 +8,51 @@ import com.file.service.filesharing.core.enums.AuditActorType;
 import com.file.service.filesharing.core.enums.AuditTargetType;
 import com.file.service.filesharing.core.exceptions.ErrorCode;
 import com.file.service.filesharing.core.exceptions.specException.FileBusinessException;
+import com.file.service.filesharing.core.mail.MailSenderFactory;
 import com.file.service.filesharing.core.setting.RuntimeSettings;
 import com.file.service.filesharing.core.setting.SettingCipher;
 import com.file.service.filesharing.core.setting.SettingGroup;
 import com.file.service.filesharing.core.setting.SettingKey;
 import com.file.service.filesharing.core.setting.SettingValidator;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
+import org.example.filesharing.entities.dtos.admin.AdminMailTestResultDto;
 import org.example.filesharing.entities.dtos.admin.AdminSettingGroupDto;
 import org.example.filesharing.entities.dtos.admin.AdminSettingItemDto;
 import org.example.filesharing.entities.dtos.admin.AdminSettingUpdateRequestDto;
+import org.example.filesharing.entities.dtos.admin.AdminSmtpConfigDto;
+import org.example.filesharing.entities.dtos.admin.AdminSmtpTestDto;
+import org.example.filesharing.entities.dtos.admin.AdminSmtpUpdateDto;
 import org.example.filesharing.entities.models.UserEntity;
 import org.example.filesharing.repositories.AuditLogRepo;
 import org.example.filesharing.services.AdminSettingService;
 import org.example.filesharing.services.AuditService;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class AdminSettingServiceImpl implements AdminSettingService {
 
+    private static final Pattern SMTP_HOST = Pattern.compile(
+            "[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*");
+
     private final MongoTemplate mongoTemplate;
     private final RuntimeSettings runtimeSettings;
     private final SettingCipher settingCipher;
     private final AuditService auditService;
     private final AuditLogRepo auditLogRepo;
+    private final MailSenderFactory mailSenderFactory;
 
     @Override
     public List<AdminSettingGroupDto> getAll() {
@@ -94,6 +108,151 @@ public class AdminSettingServiceImpl implements AdminSettingService {
         stored.put(k, null);
         apply(stored, AuditAction.SETTING_RESET, k.key());
         return toItem(k, loadMeta().get(k.key()));
+    }
+
+    @Override
+    public AdminSmtpConfigDto getSmtp() {
+        boolean hasPassword;
+        boolean unreadable = false;
+        try {
+            hasPassword = !runtimeSettings.secret(SettingKey.MAIL_PASSWORD).isBlank();
+        } catch (FileBusinessException e) {
+            // khong giai ma duoc: chi bao co loi, khong tra gi khac
+            hasPassword = false;
+            unreadable = true;
+        }
+        return AdminSmtpConfigDto.builder()
+                .enabled(runtimeSettings.boolValue(SettingKey.MAIL_ENABLED))
+                .host(runtimeSettings.string(SettingKey.MAIL_HOST))
+                .port(runtimeSettings.intValue(SettingKey.MAIL_PORT))
+                .security(mailSenderFactory.security())
+                .username(runtimeSettings.string(SettingKey.MAIL_USERNAME))
+                .hasPassword(hasPassword)
+                .passwordUnreadable(unreadable)
+                .fromAddress(runtimeSettings.string(SettingKey.MAIL_FROM_ADDRESS))
+                .fromDisplayName(runtimeSettings.string(SettingKey.MAIL_FROM_NAME))
+                .rateLimitPerSecond(runtimeSettings.intValue(SettingKey.MAIL_RATE_LIMIT_PER_SECOND))
+                .build();
+    }
+
+    @Override
+    public AdminSmtpConfigDto updateSmtp(AdminSmtpUpdateDto request) {
+        if (request == null) throw invalidField("host");
+        if (request.getEnabled() == null) throw invalidField("enabled");
+        String host = trim(request.getHost());
+        String security = trim(request.getSecurity());
+        String username = trim(request.getUsername());
+        String fromAddress = trim(request.getFromAddress());
+        checkSmtpConnection(host, request.getPort(), security, username, fromAddress);
+        Integer rate = request.getRateLimitPerSecond();
+        if (rate == null || rate < SettingKey.MAIL_RATE_LIMIT_PER_SECOND.min()
+                || rate > SettingKey.MAIL_RATE_LIMIT_PER_SECOND.max()) {
+            throw invalidField("rateLimitPerSecond");
+        }
+        String newPassword = request.getPassword();
+        String encrypted = null;
+        if (newPassword == null || newPassword.isBlank()) {
+            // de trong = giu nguyen; chi bat buoc khi chua co mat khau hieu luc hoac mat khau da luu khong doc duoc
+            boolean hasEffective;
+            try {
+                hasEffective = !runtimeSettings.secret(SettingKey.MAIL_PASSWORD).isBlank();
+            } catch (FileBusinessException e) {
+                hasEffective = false;
+            }
+            if (!hasEffective) throw new FileBusinessException(ErrorCode.SMTP_PASSWORD_REQUIRED);
+        } else {
+            encrypted = settingCipher.encrypt(newPassword);
+        }
+        String fromName = trim(request.getFromDisplayName());
+
+        // moi kiem tra da xong, tu day moi gom thay doi; luon ghi mail.security, khong ghi mail.starttls
+        Map<SettingKey, String> stored = new LinkedHashMap<>();
+        stored.put(SettingKey.MAIL_ENABLED, String.valueOf(request.getEnabled()));
+        stored.put(SettingKey.MAIL_HOST, host);
+        stored.put(SettingKey.MAIL_PORT, String.valueOf(request.getPort()));
+        stored.put(SettingKey.MAIL_SECURITY, security);
+        stored.put(SettingKey.MAIL_USERNAME, username);
+        if (encrypted != null) stored.put(SettingKey.MAIL_PASSWORD, encrypted);
+        stored.put(SettingKey.MAIL_FROM_ADDRESS, fromAddress);
+        stored.put(SettingKey.MAIL_FROM_NAME, fromName.isEmpty() ? null : fromName);
+        stored.put(SettingKey.MAIL_RATE_LIMIT_PER_SECOND, String.valueOf(rate));
+        apply(stored, AuditAction.SETTING_UPDATED, SettingGroup.MAIL.name());
+        return getSmtp();
+    }
+
+    @Override
+    public AdminMailTestResultDto testSmtp(AdminSmtpTestDto request) {
+        if (request == null) throw invalidField("host");
+        String host = trim(request.getHost());
+        String security = trim(request.getSecurity());
+        String username = trim(request.getUsername());
+        String fromAddress = trim(request.getFromAddress());
+        // kiem het truoc khi cham SMTP
+        checkSmtpConnection(host, request.getPort(), security, username, fromAddress);
+        String to = checkEmail(trim(request.getToEmail()), "toEmail");
+        String fromName = trim(request.getFromDisplayName());
+        if (fromName.isEmpty()) fromName = SettingKey.MAIL_FROM_NAME.defaultValue();
+
+        long start = System.nanoTime();
+        try {
+            String password = request.getPassword();
+            if (password == null || password.isBlank()) password = runtimeSettings.secret(SettingKey.MAIL_PASSWORD);
+            JavaMailSenderImpl sender = mailSenderFactory.create(host, request.getPort(), security, username, password);
+            MimeMessage m = sender.createMimeMessage();
+            MimeMessageHelper h = new MimeMessageHelper(m, true, "UTF-8");
+            h.setFrom(new InternetAddress(fromAddress, fromName, "UTF-8"));
+            h.setTo(to);
+            // thu co dinh, khong nhan noi dung tu nguoi dung
+            h.setSubject("SMTP test");
+            h.setText("SMTP test from File Sharing admin.", false);
+            sender.send(m);
+            return AdminMailTestResultDto.builder().ok(true).latencyMs(ms(start)).build();
+        } catch (FileBusinessException e) {
+            // loi cipher: chi tra ma loi
+            return AdminMailTestResultDto.builder().ok(false).latencyMs(ms(start)).error(e.getErrorCode().name()).build();
+        } catch (Exception e) {
+            // chi ten lop exception, message co the chua host hoac user
+            return AdminMailTestResultDto.builder().ok(false).latencyMs(ms(start))
+                    .error(ErrorCode.MAIL_TEST_FAILED.name() + ": " + e.getClass().getSimpleName()).build();
+        }
+    }
+
+    private static long ms(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
+    }
+
+    // dung chung cho luu va gui thu: loi gan ten truong cua form
+    private void checkSmtpConnection(String host, Integer port, String security, String username, String fromAddress) {
+        if (host.isEmpty() || host.length() > 255 || !SMTP_HOST.matcher(host).matches()) throw invalidField("host");
+        if (port == null || port < SettingKey.MAIL_PORT.min() || port > SettingKey.MAIL_PORT.max()) {
+            throw invalidField("port");
+        }
+        if (!SettingKey.MAIL_SECURITY.options().contains(security)) throw invalidField("security");
+        if (username.isEmpty()) throw invalidField("username");
+        checkEmail(fromAddress, "fromAddress");
+    }
+
+    // chan rong, CR/LF va dia chi sai de khong chen header
+    private static String checkEmail(String value, String field) {
+        try {
+            if (value == null || value.isEmpty() || value.contains("\r") || value.contains("\n")) {
+                throw new IllegalArgumentException();
+            }
+            InternetAddress a = new InternetAddress(value, true);
+            a.validate();
+            return a.getAddress();
+        } catch (Exception e) {
+            throw invalidField(field);
+        }
+    }
+
+    private static String trim(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    private static FileBusinessException invalidField(String field) {
+        return new FileBusinessException(ErrorCode.SETTING_INVALID_VALUE,
+                ErrorCode.SETTING_INVALID_VALUE.getMessage() + ": " + field);
     }
 
     // guard: danh sach origin moi phai chua Origin cua chinh request, neu khong SA tu khoa minh

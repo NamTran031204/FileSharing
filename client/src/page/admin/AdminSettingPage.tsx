@@ -6,6 +6,7 @@ import type {AdminSettingGroupDto, AdminSettingItemDto} from '../../api/api/inde
 import {adminApi, adminCall} from '../../api/adminApiResource';
 import uiUtils from '../../utils/uiUtils';
 import AdminLayout from './AdminLayout.tsx';
+import AdminSmtpCard from './AdminSmtpCard.tsx';
 import {checkPermissionUser} from '@plugin-core/auth/utils/auth.utils';
 import {useSessionStore} from '@plugin-core/shared/store/useSessionStore';
 import {ADMIN_PER} from '../../components/core/layout/sidebarMenu';
@@ -81,7 +82,6 @@ const AdminSettingPage = observer(() => {
     const {t} = useTranslation('admin');
     const appSession = useSessionStore((s) => s.appSession);
     const canUpdate = checkPermissionUser(appSession, ADMIN_PER.Setting.Update);
-    const canTestMail = checkPermissionUser(appSession, ADMIN_PER.Setting.TestMail);
     const [groups, setGroups] = useState<AdminSettingGroupDto[]>([]);
     const [loading, setLoading] = useState(false);
     const [editing, setEditing] = useState<AdminSettingGroupDto | null>(null);
@@ -91,8 +91,8 @@ const AdminSettingPage = observer(() => {
         setLoading(true);
         const r = await adminCall(() => adminApi.settings.list());
         setLoading(false);
-        // nhom co dinh (readOnly) khong hien tren man quan tri, chi con nhom sua duoc
-        if (r.ok) setGroups((r.data ?? []).filter((g) => !g.readOnly));
+        // nhom co dinh (readOnly) khong hien tren man quan tri; nhom MAIL co card SMTP rieng
+        if (r.ok) setGroups((r.data ?? []).filter((g) => !g.readOnly && g.group !== 'MAIL'));
     }, []);
 
     useEffect(() => {
@@ -143,29 +143,16 @@ const AdminSettingPage = observer(() => {
             },
         });
 
-    // Kiem tra ket noi SMTP (CONNECT) hoac gui thu toi email cua chinh SA (SEND)
-    const onMailTest = async (mode: 'CONNECT' | 'SEND') => {
-        const r = await adminCall(() => adminApi.settings.mailTest({body: {mode}}));
-        if (!r.ok) return;
-        if (r.data?.ok) uiUtils.showSuccess(t('setting.mailOk', {ms: r.data.latencyMs ?? '?'}));
-        else uiUtils.showError(r.data?.error || t('common.error'));
-    };
-
     return (
         <AdminLayout>
             <h2 className="m-0 mb-4 text-lg font-semibold text-foreground">{t('setting.title')}</h2>
             <div className="grid gap-4 grid-cols-1 xl:grid-cols-2">
+                <AdminSmtpCard/>
                 {groups.map((g) => (
                     <Card key={g.group} loading={loading} size="small"
                           title={t(`setting.group.${g.group}`, {defaultValue: g.group})}
                           extra={
                               <Space>
-                                  {g.group === 'MAIL' && canTestMail && (
-                                      <>
-                                          <Button size="small" onClick={() => onMailTest('CONNECT')}>{t('setting.mailConnect')}</Button>
-                                          <Button size="small" onClick={() => onMailTest('SEND')}>{t('setting.mailSend')}</Button>
-                                      </>
-                                  )}
                                   {g.readOnly
                                       ? <Tag color="var(--color-muted-foreground)" title={t('setting.fixedHint')}>{t('setting.fixedBadge')}</Tag>
                                       : canUpdate && <Button size="small" type="primary" onClick={() => openEdit(g)}>{t('common.edit')}</Button>}

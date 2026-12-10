@@ -45,6 +45,7 @@ spring:
 kafka:
   topics:
     notification_email_sender: notification_email_sender
+    notification_email_sender_dlq: notification_email_sender.dlq
   authen: ${KAFKA_AUTH:false}
-  username: ${KAFKA_USER}
-  password: ${KAFKA_PASS}
+  username: ${KAFKA_USER:admin}
+  password: ${KAFKA_PASS:adminKafka123}

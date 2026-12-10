@@ -2,10 +2,14 @@ import {
   type AdminSettingUpdateRequestDto,
   type CommonResponseListAdminSettingItemDto,
   type AdminSettingItemDto,
+  type CommonResponseAdminSmtpConfigDto,
+  type AdminSmtpConfigDto,
+  type AdminSmtpUpdateDto,
   type CommonResponseAdminSettingItemDto,
-  type AdminMailTestRequestDto,
+  type AdminSmtpTestDto,
   type CommonResponseAdminMailTestResultDto,
   type AdminMailTestResultDto,
+  type AdminMailTestRequestDto,
   type CommonResponseListAdminSettingGroupDto,
   type AdminSettingGroupDto,
   type IList,
@@ -56,6 +60,40 @@ export class AdminSettingControllerService {
   /**
    *
    */
+  static smtp(options: IRequestOptions = {}): Promise<CommonResponseAdminSmtpConfigDto> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/admin/settings/smtp';
+
+      const configs: IRequestConfig = getConfigs('get', 'application/json', url, options);
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
+  static smtp1(
+    params: {
+      /** requestBody */
+      body?: AdminSmtpUpdateDto;
+    } = {} as any,
+    options: IRequestOptions = {}
+  ): Promise<CommonResponseAdminSmtpConfigDto> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/admin/settings/smtp';
+
+      const configs: IRequestConfig = getConfigs('put', 'application/json', url, options);
+
+      let data = params.body;
+
+      configs.data = data;
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
   static reset(
     params: {
       /**  */
@@ -76,6 +114,28 @@ export class AdminSettingControllerService {
    *
    */
   static test(
+    params: {
+      /** requestBody */
+      body?: AdminSmtpTestDto;
+    } = {} as any,
+    options: IRequestOptions = {}
+  ): Promise<CommonResponseAdminMailTestResultDto> {
+    return new Promise((resolve, reject) => {
+      let url = basePath + '/api/admin/settings/smtp/test';
+
+      const configs: IRequestConfig = getConfigs('post', 'application/json', url, options);
+
+      let data = params.body;
+
+      configs.data = data;
+
+      axios(configs, resolve, reject);
+    });
+  }
+  /**
+   *
+   */
+  static test1(
     params: {
       /** requestBody */
       body?: AdminMailTestRequestDto;

@@ -1,5 +1,6 @@
 package org.example.filesharing.configurations;
 
+import org.example.filesharing.controllers.AdminSettingController;
 import org.example.filesharing.services.AdminPermission;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -44,6 +45,21 @@ class AdminEndpointPermissionTest {
         }
         assertTrue(controllers >= 4, "khong quet duoc controller admin, controllers=" + controllers);
         assertTrue(loi.isEmpty(), String.join("\n", loi));
+    }
+
+    // ba endpoint SMTP phai gan dung quyen (guard rieng vi test tren chi kiem co mot quyen hop le)
+    @Test
+    void endpointSmtpGanDungQuyen() throws Exception {
+        assertPerm("getSmtp", "Admin.Setting.GetPaged");
+        assertPerm("updateSmtp", "Admin.Setting.Update");
+        assertPerm("testSmtp", "Admin.Setting.TestMail");
+    }
+
+    private void assertPerm(String handler, String permission) {
+        Method m = java.util.Arrays.stream(AdminSettingController.class.getDeclaredMethods())
+                .filter(x -> x.getName().equals(handler)).findFirst().orElseThrow();
+        PreAuthorize pa = AnnotatedElementUtils.findMergedAnnotation(m, PreAuthorize.class);
+        assertTrue(pa != null && pa.value().equals("hasAuthority('" + permission + "')"), handler);
     }
 
     private boolean isAdminPath(RequestMapping rm) {
