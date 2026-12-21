@@ -1,4 +1,4 @@
-import { CloudUploadOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, ShareAltOutlined, UserOutlined } from '@ant-design/icons';
+import { CloudUploadOutlined, CopyOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, ShareAltOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Modal, Select, Tag } from 'antd';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +41,7 @@ import ProofSelectionsDrawer from '../components/proof/ProofSelectionsDrawer.tsx
 import i18n from '../i18n';
 import { API_BASE } from '../api/baseApi';
 import FolderDownloadPreviewModal from '../components/folder/FolderDownloadPreviewModal.tsx';
+import { useFolderTransfer } from '../hooks/useFolderTransfer';
 import { formatBytes } from '../service/folderDownloadTree.util';
 
 const resolveAssetType = (mimeType?: string): AssetType => {
@@ -378,6 +379,21 @@ const FolderAssetPage = observer(function FolderAssetPage() {
         { label: i18n.t('layout:folderAssetPage.processing'), value: processingItems.length },
     ];
 
+    const transfer = useFolderTransfer({
+        projectId,
+        projectName,
+        currentFolderId,
+        folders: folderStore.folders,
+        assets: visibleAssets,
+        crumbs: [
+            { id: null, name: projectName },
+            ...breadcrumbFolders.map((f) => ({ id: f.folderId ?? null, name: f.folderName ?? '—' })),
+        ],
+        onOpenFolder: (id) => (id ? handleBreadcrumbFolderClick(id) : handleGoToRoot()),
+        onOpenAsset: handleAssetClick,
+        onChanged: handleMutationSuccess,
+    });
+
     // badge: globe khi folder hoac to tien co link, nguoi khi folder co grant truc tiep
     const chainHasLink = breadcrumbFolders.some((f) => f.hasLink);
     const accessBadges = currentFolderId ? (
@@ -475,10 +491,14 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             onRefresh={handleRefresh}
             refreshLoading={isLoading}
             moreItems={[
+                transfer.pasteMenuItem,
                 {
                     key: 'move',
                     label: i18n.t('layout:folderAssetPage.moveTo'),
-                    onClick: () => uiUtils.showInfor(i18n.t('layout:folderAssetPage.diChuyenFolderChuaNoi')),
+                    disabled: !currentFolderId || !folderStore.can(Action.EDIT),
+                    onClick: () => {
+                        if (currentFolderId) transfer.openDialog('move', [{ type: 'FOLDER', id: currentFolderId }]);
+                    },
                 },
                 {
                     key: 'rename',
@@ -557,6 +577,24 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             },
         },
         {
+            title: 'moveTo',
+            titleCustom: i18n.t('layout:transfer.moveTo'),
+            icon: <FolderOpenOutlined className="text-base" />,
+            permission: Action.EDIT,
+            onClick: (record) => {
+                if (record?.folderId) transfer.openDialog('move', [{ type: 'FOLDER', id: record.folderId }]);
+            },
+        },
+        {
+            title: 'copyTo',
+            titleCustom: i18n.t('layout:transfer.copyTo'),
+            icon: <CopyOutlined className="text-base" />,
+            permission: Action.DOWNLOAD,
+            onClick: (record) => {
+                if (record?.folderId) transfer.openDialog('copy', [{ type: 'FOLDER', id: record.folderId }]);
+            },
+        },
+        {
             title: 'edit',
             titleCustom: i18n.t('layout:folderAssetPage.sua'),
             permission: Action.EDIT,
@@ -578,6 +616,28 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     ];
 
     const assetActions: ActionDropdownItem<AssetSummaryDto>[] = [
+        {
+            title: 'moveTo',
+            titleCustom: i18n.t('layout:transfer.moveTo'),
+            icon: <FolderOpenOutlined className="text-base" />,
+            permission: Action.EDIT,
+            disableIf: (record) => transfer.isBusy(record.asset?.assetId),
+            onClick: (record) => {
+                const id = record?.asset?.assetId;
+                if (id) transfer.openDialog('move', [{ type: 'ASSET', id }]);
+            },
+        },
+        {
+            title: 'copyTo',
+            titleCustom: i18n.t('layout:transfer.copyTo'),
+            icon: <CopyOutlined className="text-base" />,
+            permission: Action.DOWNLOAD,
+            disableIf: (record) => transfer.isBusy(record.asset?.assetId),
+            onClick: (record) => {
+                const id = record?.asset?.assetId;
+                if (id) transfer.openDialog('copy', [{ type: 'ASSET', id }]);
+            },
+        },
         {
             title: 'edit',
             titleCustom: i18n.t('layout:folderAssetPage.sua'),
@@ -672,16 +732,19 @@ const FolderAssetPage = observer(function FolderAssetPage() {
         </div>
     ) : null;
 
-    const contentTop = trashBanner || searchPanel ? (
+    const contentTop = trashBanner || searchPanel || transfer.breadcrumb || transfer.toolbar ? (
         <>
             {trashBanner}
             {searchPanel}
+            {transfer.breadcrumb}
+            {transfer.toolbar}
         </>
     ) : null;
 
     return (
         <>
             {downloadPreviewModal}
+            {transfer.overlays}
             <FolderAssetCommonCrudPage<FolderListItemDTO, AssetSummaryDto>
                 sidebarCollapsed
                 topBarSlot={contextBar}
@@ -699,6 +762,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                         advancedOpen={showAdvancedSearch}
                         onToggleAdvanced={() => setShowAdvancedSearch((value) => !value)}
                         newActions={allowed(newActions)}
+                        dropProps={transfer.dropProps}
                     />
                 }
                 asideSlot={
@@ -747,6 +811,9 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                 assetActions={allowed(assetActions)}
                 onFolderClick={handleFolderClick}
                 onAssetClick={handleAssetClick}
+                folderItem={(folder) => transfer.cardItem('FOLDER', folder.folderId ?? '')}
+                assetItem={(asset) => transfer.cardItem('ASSET', asset.asset?.assetId ?? '')}
+                onClearSelection={transfer.clearSelection}
                 getFolderKey={(folder) => folder.folderId ?? ''}
                 getAssetKey={(asset) => asset.asset?.assetId ?? ''}
                 emptyFoldersText={searchQuery ? i18n.t('layout:folderAssetPage.noFoldersMatchYourSearch') : i18n.t('layout:folderAssetPage.noSubFoldersHere')}

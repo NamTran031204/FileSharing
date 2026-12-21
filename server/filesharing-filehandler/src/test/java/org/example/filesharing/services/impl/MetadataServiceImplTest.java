@@ -5,6 +5,7 @@ import com.file.service.filesharing.core.enums.UploadStatus;
 import com.file.service.filesharing.core.enums.auth.UserGrantedRole;
 import com.file.service.filesharing.core.exceptions.ErrorCode;
 import com.file.service.filesharing.core.exceptions.specException.FileBusinessException;
+import com.file.service.filesharing.core.exceptions.specException.UserBusinessException;
 import org.example.filesharing.entities.dtos.metadata.DownloadFileRequestDto;
 import org.example.filesharing.entities.models.UserEntity;
 import org.example.filesharing.jobs.kafka.EmailProducer;
@@ -14,6 +15,7 @@ import org.example.filesharing.services.AuditService;
 import org.example.filesharing.services.JobSubmitService;
 import org.example.filesharing.services.MinIoService;
 import org.example.filesharing.services.StorageService;
+import org.example.filesharing.services.StoredObjectService;
 import org.example.filesharing.utils.access.Action;
 import org.example.filesharing.utils.access.ResourceRef;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,14 +53,14 @@ class MetadataServiceImplTest {
         accessService = mock(AccessService.class);
         service = new MetadataServiceImpl(metadataRepo, mock(MongoTemplate.class), auditService,
                 mock(MinIoService.class), storageService, mock(PasswordEncoder.class), mock(EmailProducer.class),
-                mock(JobSubmitService.class), accessService);
+                mock(JobSubmitService.class), accessService, mock(StoredObjectService.class));
         when(storageService.presignGetObject(anyString(), anyString(), anyLong())).thenReturn("signed");
     }
 
     private void file(String assetId, String projectId) {
         MetadataEntity m = MetadataEntity.builder().objectName(OBJECT).fileName("a.png").fileSize(10L)
                 .status(UploadStatus.COMPLETED).ownerId(UPLOADER).assetId(assetId).projectId(projectId).build();
-        when(metadataRepo.findByObjectName(OBJECT)).thenReturn(Optional.of(m));
+        when(metadataRepo.findAllByObjectName(OBJECT)).thenReturn(List.of(m));
     }
 
     private void currentUser(String userId, UserGrantedRole... roles) {
@@ -96,6 +98,31 @@ class MetadataServiceImplTest {
                 .thenThrow(new FileBusinessException(ErrorCode.ACCESS_DENIED));
 
         assertEquals(ErrorCode.ACCESS_DENIED, codeOf(() -> service.getDownloadUrl(request())));
+        verify(storageService, never()).presignGetObject(anyString(), anyString(), anyLong());
+    }
+
+    private static MetadataEntity copyOf(String fileId, String assetId) {
+        return MetadataEntity.builder().fileId(fileId).objectName(OBJECT).fileName("a.png").fileSize(10L)
+                .status(UploadStatus.COMPLETED).assetId(assetId).projectId("p1").build();
+    }
+
+    @Test
+    void sharedObjectChecksPermissionOfTheRequestedFile() {
+        when(metadataRepo.findById("f2")).thenReturn(Optional.of(copyOf("f2", "a2")));
+        currentUser("u-viewer", UserGrantedRole.ROLE_USER);
+        DownloadFileRequestDto dto = request();
+        dto.setFileId("f2");
+
+        service.getDownloadUrl(dto);
+        verify(accessService).require(ResourceRef.asset("a2"), Action.DOWNLOAD);
+    }
+
+    @Test
+    void sharedObjectByNameOnlyIsRejected() {
+        when(metadataRepo.findAllByObjectName(OBJECT)).thenReturn(List.of(copyOf("f1", "a1"), copyOf("f2", "a2")));
+        currentUser("u-viewer", UserGrantedRole.ROLE_USER);
+
+        assertThrows(UserBusinessException.class, () -> service.getDownloadUrl(request()));
         verify(storageService, never()).presignGetObject(anyString(), anyString(), anyLong());
     }
 

@@ -42,6 +42,8 @@ interface AbortUploadRequestDto {
 }
 
 interface DownloadFileRequestDto {
+    /** ban sao chep dung chung objectName nen server tra theo fileId */
+    fileId?: string;
     objectName: string;
     downloadFileName?: string;
 }

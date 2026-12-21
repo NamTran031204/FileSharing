@@ -983,6 +983,96 @@
         }
       }
     },
+    "/api/project/{projectId}/items/move" : {
+      "post" : {
+        "tags" : [ "item-transfer-controller" ],
+        "operationId" : "move",
+        "parameters" : [ {
+          "name" : "projectId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseTransferResponseDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/project/{projectId}/items/copy" : {
+      "post" : {
+        "tags" : [ "item-transfer-controller" ],
+        "operationId" : "copy",
+        "parameters" : [ {
+          "name" : "projectId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseTransferResponseDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
     "/api/project/update-detail" : {
       "post" : {
         "tags" : [ "project-controller" ],
@@ -6382,6 +6472,94 @@
           }
         }
       },
+      "Item" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "$ref" : "#/components/schemas/ItemType"
+          },
+          "id" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ItemType" : {
+        "type" : "string",
+        "enum" : [ "ASSET", "FOLDER" ]
+      },
+      "TransferRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
+            }
+          },
+          "targetFolderId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CommonResponseTransferResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "isSuccessful" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/TransferResponseDto"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TransferResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TransferResultDto"
+            }
+          }
+        }
+      },
+      "TransferResultDto" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "$ref" : "#/components/schemas/ItemType"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/TransferStatus"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "newId" : {
+            "type" : "string"
+          },
+          "skippedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "TransferStatus" : {
+        "type" : "string",
+        "enum" : [ "OK", "SKIPPED", "FAILED" ]
+      },
       "ProjectCollaboratorDTO" : {
         "type" : "object",
         "properties" : {
@@ -7620,6 +7798,9 @@
       "DownloadFileRequestDto" : {
         "type" : "object",
         "properties" : {
+          "fileId" : {
+            "type" : "string"
+          },
           "objectName" : {
             "type" : "string"
           },

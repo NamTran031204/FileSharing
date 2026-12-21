@@ -135,5 +135,36 @@
     "retry": "Thử lại",
     "loadMore": "Tải thêm",
     "unread": "Chưa đọc"
+  },
+  "transfer": {
+    "open": "Mở",
+    "moveTo": "Di chuyển tới…",
+    "copyTo": "Sao chép tới…",
+    "cut": "Cắt",
+    "copy": "Sao chép",
+    "paste": "Dán vào đây",
+    "clear": "Bỏ chọn",
+    "selected": "Đã chọn {{count}} mục",
+    "moveTitle": "Di chuyển {{count}} mục",
+    "copyTitle": "Sao chép {{count}} mục",
+    "moveHere": "Di chuyển",
+    "copyHere": "Sao chép",
+    "moved": "Đã di chuyển {{count}} mục",
+    "copied": "Đã sao chép {{count}} mục",
+    "skippedInside": "Đã bỏ qua {{count}} mục không đủ quyền hoặc chưa upload xong",
+    "cutReady": "Đã cắt {{count}} mục, mở folder đích rồi nhấn Ctrl+V",
+    "copyReady": "Đã chép {{count}} mục, mở folder đích rồi nhấn Ctrl+V",
+    "moreErrors": "và {{count}} lỗi khác",
+    "failed": "Thao tác không thành công",
+    "error": {
+      "ASSET_PROCESSING": "file đang được xử lý",
+      "ASSET_NAME_CONFLICT": "đã có file cùng tên ở thư mục đích",
+      "FOLDER_ALREADY_EXISTS": "đã có folder cùng tên ở thư mục đích",
+      "FOLDER_CIRCULAR_REFERENCE": "không thể đưa folder vào chính nó",
+      "ACCESS_DENIED": "bạn không có quyền",
+      "ACTION_NOT_ALLOWED": "bạn không có quyền",
+      "NOT_FOUND": "file không còn tồn tại",
+      "FOLDER_NOT_FOUND": "folder không còn tồn tại"
+    }
   }
 }

@@ -6,12 +6,9 @@ import com.file.service.filesharing.core.entity.models.ProcessingJobEntity;
 import com.file.service.filesharing.core.entity.models.ProjectEntity;
 import com.file.service.filesharing.core.enums.ProcessingJobStatus;
 import com.file.service.filesharing.core.enums.ProjectStatus;
-import io.minio.ListObjectsArgs;
 import io.minio.MinioClient;
-import io.minio.RemoveObjectArgs;
-import io.minio.Result;
-import io.minio.messages.Item;
 import lombok.extern.slf4j.Slf4j;
+import org.example.filesharing.services.impl.StorageObjectCleaner;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -22,7 +19,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -45,11 +41,7 @@ public class ProjectTrashJob {
     }
 
     private final MongoTemplate mongo;
-    private final MinioClient minio;
-    private final String filesBucket;
-    private final String thumbnailBucket;
-    private final String previewBucket;
-    private final String hlsBucket;
+    private final StorageObjectCleaner cleaner;
     private final String purgeMode;
     private final int retentionDays;
 
@@ -62,11 +54,7 @@ public class ProjectTrashJob {
                            @Value("${project.trash.purge-mode}") String purgeMode,
                            @Value("${project.trash.retention-days}") int retentionDays) {
         this.mongo = mongo;
-        this.minio = minio;
-        this.filesBucket = filesBucket;
-        this.thumbnailBucket = thumbnailBucket;
-        this.previewBucket = previewBucket;
-        this.hlsBucket = hlsBucket;
+        this.cleaner = new StorageObjectCleaner(minio, filesBucket, thumbnailBucket, previewBucket, hlsBucket);
         this.purgeMode = purgeMode == null ? "off" : purgeMode.trim().toLowerCase();
         this.retentionDays = retentionDays;
     }
@@ -166,26 +154,11 @@ public class ProjectTrashJob {
 
         int failedKeys = 0;
         for (String name : names) {
-            List<String[]> keys = new ArrayList<>();
-            keys.add(new String[]{filesBucket, name});
-            keys.add(new String[]{thumbnailBucket, name});
-            keys.add(new String[]{previewBucket, name});
-            keys.add(new String[]{previewBucket, name + ".exif.json"});
-            for (Result<Item> r : minio.listObjects(ListObjectsArgs.builder()
-                    .bucket(hlsBucket).prefix(name + "/").recursive(true).build())) {
-                keys.add(new String[]{hlsBucket, r.get().objectName()});
-            }
-            for (String[] k : keys) {
-                if (!on) {
-                    byBucket.merge(k[0], 1, Integer::sum);
-                    continue;
-                }
-                try {
-                    minio.removeObject(RemoveObjectArgs.builder().bucket(k[0]).object(k[1]).build());
-                    byBucket.merge(k[0], 1, Integer::sum);
-                } catch (Exception e) {
+            for (StorageObjectCleaner.Key key : cleaner.keysOf(name)) {
+                if (!on || cleaner.remove(key)) {
+                    byBucket.merge(key.bucket(), 1, Integer::sum);
+                } else {
                     failedKeys++;
-                    log.warn("Remove object failed: project={}, bucket={}: {}", projectId, k[0], e.getMessage());
                 }
             }
         }

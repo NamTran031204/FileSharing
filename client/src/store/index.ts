@@ -6,6 +6,7 @@ import {UploadManagerStore} from './uploadManagerStore';
 import ImageReviewStore from './imageReviewStore';
 import { createContext, useContext } from 'react';
 import NotificationStore from './notificationStore';
+import ClipboardStore from './clipboardStore';
 
 const sessionStore = new SessionStore();
 
@@ -17,6 +18,7 @@ export const rootStore = {
     uploadManagerStore: new UploadManagerStore(),
     imageReviewStore: new ImageReviewStore(),
     notificationStore: new NotificationStore(),
+    clipboardStore: new ClipboardStore(),
 };
 export type TRootStore = typeof rootStore;
 const RootStoreContext = createContext<null | TRootStore>(null);

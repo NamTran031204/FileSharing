@@ -42,6 +42,7 @@ import org.example.filesharing.utils.access.AccessContext;
 import org.example.filesharing.utils.access.AccessResolver;
 import org.example.filesharing.utils.access.Action;
 import org.example.filesharing.utils.access.ResourceRef;
+import org.example.filesharing.utils.LiveItems;
 import com.file.service.filesharing.core.utils.StringUtils;
 import org.springframework.data.domain.PageRequest;
 import org.bson.Document;
@@ -221,9 +222,7 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
                 throw new FileBusinessException(ErrorCode.FOLDER_PARENT_NOT_FOUND);
             }
 
-            FolderEntity existingFolder = folderRepo
-                    .findByProjectIdAndParentFolderIdAndFolderName(projectId, effectiveParentId, node.getFolderName())
-                    .orElse(null);
+            FolderEntity existingFolder = findSibling(projectId, effectiveParentId, node.getFolderName());
 
             if (existingFolder != null) {
                 String folderId = existingFolder.getFolderId();
@@ -298,19 +297,7 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         boolean nameChanged = !Objects.equals(updatedName, folder.getFolderName());
         boolean parentChanged = !Objects.equals(updatedParentId, folder.getParentFolderId());
 
-        FolderEntity targetParent = null;
-        if (updatedParentId != null) {
-            targetParent = getActiveFolderOrThrow(updatedParentId);
-            ensureFolderInProject(targetParent, project);
-
-            if (targetParent.getFolderId().equals(folder.getFolderId())) {
-                throw new FileBusinessException(ErrorCode.FOLDER_CIRCULAR_REFERENCE);
-            }
-
-            if (isDescendantFolder(targetParent, folder)) {
-                throw new FileBusinessException(ErrorCode.FOLDER_CIRCULAR_REFERENCE);
-            }
-        }
+        FolderEntity targetParent = resolveTargetParent(folder, project, updatedParentId);
         if (parentChanged) {
             requireUpload(project.getProjectId(), updatedParentId);
         }
@@ -319,24 +306,7 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
             ensureFolderNameUnique(project.getProjectId(), updatedParentId, updatedName, folder.getFolderId());
 
             if (parentChanged) {
-                // MOVE: rebuild ancestor chain for folder and all descendants
-                List<String> newAncestorIds = buildAncestorIds(targetParent);
-                int oldLevel = safeLevel(folder.getLevel());
-                int newLevel = targetParent != null ? safeLevel(targetParent.getLevel()) + 1 : 1;
-                int levelDelta = newLevel - oldLevel;
-
-                // new prefix = [new ancestors of folder] + [folder itself]
-                List<String> newPrefix = new ArrayList<>(newAncestorIds);
-                newPrefix.add(folder.getFolderId());
-
-                // con chau truoc, folder sau (giong thu tu cu)
-                moveDescendants(folder.getFolderId(), newPrefix, levelDelta);
-
-                folder.setParentFolderId(updatedParentId);
-                folder.setAncestorIds(newAncestorIds);
-                folder.setLevel(newLevel);
-
-                adjustParentSubfolderCounts(oldParentId, updatedParentId);
+                reparent(folder, targetParent, oldParentId, updatedParentId);
             }
 
             if (nameChanged) {
@@ -362,6 +332,62 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         }
 
         return folder;
+    }
+
+    @Override
+    @Transactional
+    public void moveFolder(String folderId, String targetParentId) {
+        FolderEntity folder = getActiveFolderOrThrow(folderId);
+        ProjectEntity project = getProjectOrThrow(folder.getProjectId());
+        accessService.require(ResourceRef.folder(folder.getFolderId()), Action.EDIT);
+
+        FolderEntity targetParent = resolveTargetParent(folder, project, targetParentId);
+        requireUpload(project.getProjectId(), targetParentId);
+        if (mongoTemplate.exists(LiveItems.folderNamed(project.getProjectId(), targetParentId, folder.getFolderName())
+                .addCriteria(Criteria.where("_id").ne(folderId)), FolderEntity.class)) {
+            throw new FileBusinessException(ErrorCode.FOLDER_ALREADY_EXISTS);
+        }
+
+        reparent(folder, targetParent, folder.getParentFolderId(), targetParentId);
+        Update update = new Update();
+        setOrUnset(update, "ancestorIds", folder.getAncestorIds());
+        setOrUnset(update, "level", folder.getLevel());
+        setOrUnset(update, "parentFolderId", folder.getParentFolderId());
+        updateFolder(folder, update);
+        writeFolderAuditLog(folder, AuditAction.UPDATE, null);
+    }
+
+    // folder cha moi, null la goc project; chan chuyen vao chinh no hoac con chau
+    private FolderEntity resolveTargetParent(FolderEntity folder, ProjectEntity project, String parentId) {
+        if (parentId == null) {
+            return null;
+        }
+        FolderEntity parent = getActiveFolderOrThrow(parentId);
+        ensureFolderInProject(parent, project);
+        if (parent.getFolderId().equals(folder.getFolderId()) || isDescendantFolder(parent, folder)) {
+            throw new FileBusinessException(ErrorCode.FOLDER_CIRCULAR_REFERENCE);
+        }
+        return parent;
+    }
+
+    // dung lai chuoi to tien cua folder va moi con chau, cap nhat so folder con hai ben
+    private void reparent(FolderEntity folder, FolderEntity targetParent, String oldParentId, String newParentId) {
+        List<String> newAncestorIds = buildAncestorIds(targetParent);
+        int newLevel = targetParent != null ? safeLevel(targetParent.getLevel()) + 1 : 1;
+        int levelDelta = newLevel - safeLevel(folder.getLevel());
+
+        // new prefix = [new ancestors of folder] + [folder itself]
+        List<String> newPrefix = new ArrayList<>(newAncestorIds);
+        newPrefix.add(folder.getFolderId());
+
+        // con chau truoc, folder sau (giong thu tu cu)
+        moveDescendants(folder.getFolderId(), newPrefix, levelDelta);
+
+        folder.setParentFolderId(newParentId);
+        folder.setAncestorIds(newAncestorIds);
+        folder.setLevel(newLevel);
+
+        adjustParentSubfolderCounts(oldParentId, newParentId);
     }
 
     @Override
@@ -892,12 +918,27 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
     }
 
     private void ensureFolderNameUnique(String projectId, String parentFolderId, String folderName, String excludeFolderId) {
-        folderRepo.findByProjectIdAndParentFolderIdAndFolderName(projectId, parentFolderId, folderName)
-                .ifPresent(existing -> {
-                    if (excludeFolderId == null || !excludeFolderId.equals(existing.getFolderId())) {
-                        throw new FileBusinessException(ErrorCode.FOLDER_ALREADY_EXISTS);
-                    }
-                });
+        // exists thay vi findOne: co the co nhieu ban ghi cung ten (ban trong thung rac)
+        Query query = Query.query(Criteria.where("projectId").is(projectId)
+                .and("parentFolderId").is(parentFolderId)
+                .and("folderName").is(folderName));
+        if (excludeFolderId != null) {
+            query.addCriteria(Criteria.where("_id").ne(excludeFolderId));
+        }
+        if (mongoTemplate.exists(query, FolderEntity.class)) {
+            throw new FileBusinessException(ErrorCode.FOLDER_ALREADY_EXISTS);
+        }
+    }
+
+    // ban trong thung rac co the trung ten voi ban dang dung, uu tien ban dang dung
+    private FolderEntity findSibling(String projectId, String parentFolderId, String folderName) {
+        List<FolderEntity> siblings = mongoTemplate.find(Query.query(Criteria.where("projectId").is(projectId)
+                .and("parentFolderId").is(parentFolderId)
+                .and("folderName").is(folderName)), FolderEntity.class);
+        return siblings.stream()
+                .filter(f -> !Boolean.TRUE.equals(f.getIsTrash()))
+                .findFirst()
+                .orElse(siblings.isEmpty() ? null : siblings.get(0));
     }
 
     private ProjectEntity getProjectOrThrow(String projectId) {

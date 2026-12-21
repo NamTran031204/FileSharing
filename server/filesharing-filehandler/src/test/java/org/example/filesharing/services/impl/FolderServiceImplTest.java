@@ -34,10 +34,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.mongodb.core.query.Update;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -215,5 +217,56 @@ class FolderServiceImplTest {
                 assertFalse(s.contains(banned), banned + " in " + s);
             }
         }
+    }
+    private void stored(FolderEntity folder) {
+        folder.setStats(new com.file.service.filesharing.core.entity.models.folder.FolderStats());
+        when(folderRepo.findById(folder.getFolderId())).thenReturn(Optional.of(folder));
+    }
+
+    @Test
+    void moveFolderRebuildsAncestorsAndLevel() {
+        f1.setLevel(1);
+        f1a.setLevel(2);
+        f1a.setAncestorIds(new ArrayList<>(List.of("f1")));
+        f2.setLevel(1);
+        stored(f1);
+        stored(f1a);
+        stored(f2);
+
+        service.moveFolder("f1a", "f2");
+
+        assertEquals("f2", f1a.getParentFolderId());
+        assertEquals(List.of("f2"), f1a.getAncestorIds());
+        assertEquals(2, f1a.getLevel());
+        // tru o cha cu, cong o cha moi, va ghi chinh folder
+        verify(mongoTemplate, times(3)).updateFirst(any(Query.class), any(Update.class), eq(FolderEntity.class));
+    }
+
+    @Test
+    void moveFolderToRoot() {
+        f1a.setLevel(2);
+        f1a.setAncestorIds(new ArrayList<>(List.of("f1")));
+        stored(f1);
+        stored(f1a);
+
+        service.moveFolder("f1a", null);
+
+        assertNull(f1a.getParentFolderId());
+        assertEquals(List.of(), f1a.getAncestorIds());
+        assertEquals(1, f1a.getLevel());
+    }
+
+    @Test
+    void moveFolderIntoItselfOrDescendantWritesNothing() {
+        f1a.setAncestorIds(new ArrayList<>(List.of("f1")));
+        stored(f1);
+        stored(f1a);
+
+        for (String target : List.of("f1", "f1a")) {
+            FileBusinessException e = assertThrows(FileBusinessException.class,
+                    () -> service.moveFolder("f1", target));
+            assertEquals(ErrorCode.FOLDER_CIRCULAR_REFERENCE, e.getErrorCode());
+        }
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(FolderEntity.class));
     }
 }

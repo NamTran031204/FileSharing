@@ -5,6 +5,7 @@ import FolderCard from "../../folder/FolderCard.tsx";
 import type {ActionDropdownItem} from "../common/ActionDropdown.tsx";
 import AssetCard, {type AssetType} from "../../assets/AssetCard.tsx";
 import i18n from '../../../i18n';
+import type { CardItemState } from './cardItem';
 
 export interface FolderCardData {
   name: string;
@@ -53,6 +54,12 @@ export interface FolderAssetBodyProps<TFolder, TAsset> {
 
   contentTop?: ReactNode;
   contentBetweenFolderAndAsset?: ReactNode;
+
+  /** Bat chon nhieu/keo tha; khong truyen thi click the la mo */
+  folderItem?: (folder: TFolder) => CardItemState;
+  assetItem?: (asset: TAsset) => CardItemState;
+  /** click vao vung trong */
+  onClearSelection?: () => void;
 }
 
 const SkeletonGrid = ({ rows = 1, count = 4 }: { rows?: number; count?: number }) => (
@@ -95,9 +102,21 @@ const FolderAssetBody = <TFolder, TAsset>({
   assetsTitle = i18n.t('core:folderAssetBody.files'),
   contentTop,
   contentBetweenFolderAndAsset,
+  folderItem,
+  assetItem,
+  onClearSelection,
 }: FolderAssetBodyProps<TFolder, TAsset>) => {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8">
+    <div
+      className="mx-auto flex min-h-full max-w-6xl flex-col gap-8"
+      onClick={(e) => {
+        const target = e.target as HTMLElement;
+        // su kien tu portal (menu, modal) cung noi len day, chi tinh click ngay trong luoi
+        if (e.currentTarget.contains(target) && !target.closest('[data-item-key], button, a, input, label')) {
+          onClearSelection?.();
+        }
+      }}
+    >
       {breadcrumbItems && breadcrumbItems.length > 0 && (
         <Breadcrumb
           separator={<span className="text-muted-foreground">/</span>}
@@ -144,6 +163,7 @@ const FolderAssetBody = <TFolder, TAsset>({
                   itemCount={data.itemCount}
                   visibilityBadge={data.visibilityBadge}
                   record={folder}
+                  item={folderItem?.(folder)}
                   actions={folderActions}
                   onClick={() => onFolderClick?.(folder)}
                 />
@@ -196,6 +216,7 @@ const FolderAssetBody = <TFolder, TAsset>({
                   durationLabel={data.durationLabel}
                   processingStatus={data.processingStatus}
                   record={asset}
+                  item={assetItem?.(asset)}
                   actions={assetActions}
                   onClick={() => onAssetClick?.(asset)}
                 />

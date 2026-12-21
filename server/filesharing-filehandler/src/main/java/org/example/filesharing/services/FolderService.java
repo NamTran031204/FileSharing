@@ -17,6 +17,8 @@ public interface FolderService {
     FolderEntity createNewFolder(FolderCreateRequestDTO request);
     FolderTreeCreateResponseDTO createFolderTree(FolderTreeCreateRequestDTO request);
     FolderEntity updateFolderDetail(FolderUpdateRequestDTO request);
+    /** targetParentId null = goc project. */
+    void moveFolder(String folderId, String targetParentId);
     FolderDetailDTO getFolderById(String folderId);
     PageResult<FolderListItemDTO> getFolderPage(PageRequestDto<FolderFilterRequestDTO> dto);
     FolderTreeResponseDTO getFolderTree(String projectId);

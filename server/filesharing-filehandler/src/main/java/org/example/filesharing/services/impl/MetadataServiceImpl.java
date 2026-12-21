@@ -31,6 +31,8 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.file.service.filesharing.core.exceptions.specException.UserBusinessException;
+import org.example.filesharing.services.StoredObjectService;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,6 +50,7 @@ public class MetadataServiceImpl implements MetadataService {
     private final EmailProducer emailProducer;
     private final JobSubmitService jobSubmitService;
     private final AccessService accessService;
+    private final StoredObjectService storedObjectService;
 
     @Override
     public MetadataEntity saveMetadata(MetadataDTO metadataDTO, String uploadId) {
@@ -216,8 +219,9 @@ public class MetadataServiceImpl implements MetadataService {
             throw new FileBusinessException(ErrorCode.FILE_PERMISSION_ERROR);
         }
 
-        minIoService.deleteFile(metadataEntity.getObjectName());
+        // object co the dung chung voi ban sao chep, chi StorageGcJob duoc xoa
         metadataRepo.delete(metadataEntity);
+        storedObjectService.release(List.of(metadataEntity.getObjectName()));
     }
 
     @Override
@@ -284,12 +288,7 @@ public class MetadataServiceImpl implements MetadataService {
 
     @Override
     public DownloadFileResponseDto getDownloadUrl(DownloadFileRequestDto request) {
-        if (StringUtils.isNullOrBlank(request.getObjectName())) {
-            throw new FileBusinessException(ErrorCode.FILE_OBJECT_NAME_CANNOT_BE_EMPTY, "File name cannot be empty");
-        }
-
-        MetadataEntity metadata = metadataRepo.findByObjectName(request.getObjectName())
-                .orElseThrow(() -> new FileBusinessException(ErrorCode.FILE_NOT_FOUND));
+        MetadataEntity metadata = findForDownload(request);
 
         ensureDownloadPermission(metadata);
 
@@ -311,6 +310,25 @@ public class MetadataServiceImpl implements MetadataService {
                 .mimeType(metadata.getMimeType())
                 .contentType(metadata.getMimeType())
                 .build();
+    }
+
+    // nhieu ban sao chep dung chung objectName nen fileId moi xac dinh dung asset de kiem quyen
+    private MetadataEntity findForDownload(DownloadFileRequestDto request) {
+        if (StringUtils.isNotNullOrBlank(request.getFileId())) {
+            return metadataRepo.findById(request.getFileId())
+                    .orElseThrow(() -> new FileBusinessException(ErrorCode.FILE_NOT_FOUND));
+        }
+        if (StringUtils.isNullOrBlank(request.getObjectName())) {
+            throw new FileBusinessException(ErrorCode.FILE_OBJECT_NAME_CANNOT_BE_EMPTY, "File name cannot be empty");
+        }
+        List<MetadataEntity> matches = metadataRepo.findAllByObjectName(request.getObjectName());
+        if (matches.isEmpty()) {
+            throw new FileBusinessException(ErrorCode.FILE_NOT_FOUND);
+        }
+        if (matches.size() > 1) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "fileId is required");
+        }
+        return matches.get(0);
     }
 
     private long resolveFileSize(MetadataEntity metadata) {

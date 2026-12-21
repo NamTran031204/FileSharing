@@ -6,6 +6,8 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import type { MouseEvent } from 'react';
+import { Checkbox } from 'antd';
+import { cardInteractions, cardStateClass, type CardItemState } from '../core/crud/cardItem';
 import ActionDropdown, { type ActionDropdownItem } from '../core/common/ActionDropdown.tsx';
 import i18n from '../../i18n';
 
@@ -20,6 +22,7 @@ interface AssetCardProps<TRecord = unknown> {
   durationLabel?: string;
   processingStatus?: string;
   onClick?: () => void;
+  item?: CardItemState;
   actions?: ActionDropdownItem<TRecord>[];
   record?: TRecord;
   canAccess?: (permission?: string) => boolean;
@@ -34,6 +37,7 @@ const AssetCard = <TRecord,>({
   durationLabel,
   processingStatus,
   onClick,
+  item,
   actions,
   record,
   canAccess,
@@ -57,7 +61,6 @@ const AssetCard = <TRecord,>({
 
   const stopPropagation = (e: MouseEvent) => {
     e.stopPropagation();
-    e.preventDefault();
   };
 
   const renderPreview = () => {
@@ -67,6 +70,7 @@ const AssetCard = <TRecord,>({
           src={thumbnailUrl}
           alt={name}
           loading="lazy"
+          draggable={false}
           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
       );
@@ -100,13 +104,23 @@ const AssetCard = <TRecord,>({
 
   return (
     <div
-      className="group relative flex h-[280px] flex-col overflow-hidden rounded-2xl border border-border/40 bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
-      onClick={onClick}
+      {...cardInteractions(item, onClick)}
+      className={`group relative flex h-[280px] cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/40 bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${cardStateClass(item)}`}
     >
+      {item && !item.locked && (
+        <div
+          className={`absolute left-3 top-3 z-10 transition group-hover:opacity-100 ${item.selected ? '' : 'opacity-0'}`}
+          onClick={stopPropagation}
+          onDoubleClick={stopPropagation}
+        >
+          <Checkbox checked={item.selected} onChange={() => item.onSelect({ toggle: true, range: false })} />
+        </div>
+      )}
       {hasActions && (
         <div
           className="absolute right-3 top-3 z-10 opacity-0 transition group-hover:opacity-100"
           onClick={stopPropagation}
+          onDoubleClick={stopPropagation}
         >
           <ActionDropdown<TRecord>
             actions={cardActions}

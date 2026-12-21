@@ -11,8 +11,6 @@ public interface AssetRepo extends MongoRepository<AssetEntity, String> {
 
 	List<AssetEntity> findByFolderIdInAndIsActiveTrue(List<String> folderIds);
 
-	Optional<AssetEntity> findByAssetNameAndFolderIdAndProjectIdAndIsActiveTrue(String assetName, String folderId, String projectId);
-
 	List<AssetEntity> findByProjectIdAndIsActiveTrueAndIsTrashFalse(String projectId);
 
 }

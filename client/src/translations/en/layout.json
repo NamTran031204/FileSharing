@@ -135,5 +135,36 @@
     "retry": "Retry",
     "loadMore": "Load more",
     "unread": "Unread"
+  },
+  "transfer": {
+    "open": "Open",
+    "moveTo": "Move to…",
+    "copyTo": "Copy to…",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste here",
+    "clear": "Clear selection",
+    "selected": "{{count}} selected",
+    "moveTitle": "Move {{count}} item(s)",
+    "copyTitle": "Copy {{count}} item(s)",
+    "moveHere": "Move",
+    "copyHere": "Copy",
+    "moved": "Moved {{count}} item(s)",
+    "copied": "Copied {{count}} item(s)",
+    "skippedInside": "Skipped {{count}} item(s) without permission or not fully uploaded",
+    "cutReady": "{{count}} item(s) cut. Open the destination and press Ctrl+V",
+    "copyReady": "{{count}} item(s) copied. Open the destination and press Ctrl+V",
+    "moreErrors": "and {{count}} more errors",
+    "failed": "The action failed",
+    "error": {
+      "ASSET_PROCESSING": "the file is still being processed",
+      "ASSET_NAME_CONFLICT": "a file with the same name is already there",
+      "FOLDER_ALREADY_EXISTS": "a folder with the same name is already there",
+      "FOLDER_CIRCULAR_REFERENCE": "a folder cannot go into itself",
+      "ACCESS_DENIED": "you do not have permission",
+      "ACTION_NOT_ALLOWED": "you do not have permission",
+      "NOT_FOUND": "the file no longer exists",
+      "FOLDER_NOT_FOUND": "the folder no longer exists"
+    }
   }
 }

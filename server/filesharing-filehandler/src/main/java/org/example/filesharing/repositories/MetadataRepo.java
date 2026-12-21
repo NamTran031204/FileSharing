@@ -13,7 +13,7 @@ public interface MetadataRepo extends MongoRepository<MetadataEntity, String> {
 
     Optional<MetadataEntity> findByObjectNameAndUploadId(String objectName, String uploadId);
 
-    Optional<MetadataEntity> findByObjectName(String objectName);
+    List<MetadataEntity> findAllByObjectName(String objectName);
 
     boolean existsByObjectName(String objectName);
 

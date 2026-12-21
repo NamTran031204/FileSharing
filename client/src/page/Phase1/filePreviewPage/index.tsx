@@ -94,6 +94,7 @@ const FilePreviewPage = () => {
     const handleDownload = async () => {
         try {
             const response = await fileApiResource.getDownloadUrl({
+                fileId: fileMetadata.fileId,
                 objectName: fileMetadata.objectName,
                 downloadFileName: fileMetadata.fileName
             });

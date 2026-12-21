@@ -1,5 +1,4 @@
 import { action, computed, makeObservable, observable, reaction, runInAction } from 'mobx';
-import { Modal } from 'antd';
 import {
     type Action,
     type AssetDetailResponseDto,
@@ -119,7 +118,6 @@ class FolderAssetStore extends CommonPagingStore {
             fetchFolders: action,
             fetchAssetsPage: action,
             fetchAssetDetail: action,
-            moveAsset: action,
             fetchTree: action,
             openUploadAssetModal: action,
             openUploadFolderModal: action,
@@ -277,33 +275,6 @@ class FolderAssetStore extends CommonPagingStore {
             }
         } catch {
             this.selectedAsset = null;
-        }
-    }
-
-    async moveAsset(assetId: string, targetFolderId: string): Promise<void> {
-        // quyen ke thua di theo folder dich, nguoi dung phai xac nhan truoc khi doi
-        const confirmed = await new Promise<boolean>((resolve) => {
-            Modal.confirm({
-                title: i18n.t('access:move.title'),
-                content: i18n.t('access:move.warning'),
-                okText: i18n.t('access:move.ok'),
-                onOk: () => resolve(true),
-                onCancel: () => resolve(false),
-            });
-        });
-        if (!confirmed) return;
-        try {
-            this.actionErrorMessage = null;
-            const response = await AssetControllerService.move({ body: { assetId, targetFolderId } });
-            if (!response?.isSuccessful) {
-                throw new Error(response?.message ?? i18n.t('message:folderAssetStore.khongTheDiChuyenAsset'));
-            }
-
-            if (this.currentProjectId) {
-                await this.fetchAssetsPage(this.currentProjectId, this.currentFolderId);
-            }
-        } catch (error: unknown) {
-            this.actionErrorMessage = error instanceof Error ? error.message : i18n.t('message:folderAssetStore.khongTheDiChuyenAsset');
         }
     }
 

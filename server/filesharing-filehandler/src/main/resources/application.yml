@@ -81,6 +81,12 @@ project:
     retention-days: ${PROJECT_TRASH_RETENTION_DAYS:30}
     purge-mode: ${PROJECT_TRASH_PURGE_MODE:dry-run}   # off | dry-run | on
 
+storage:
+  gc:
+    enabled: true      # tat thi object khong con dung chi chua duoc xoa
+    interval: 600s
+    grace: 3600s       # cho truoc khi xoa that object khong con metadata
+
 upload:
   gc-interval: 900s
   reconcile-interval: 86400s

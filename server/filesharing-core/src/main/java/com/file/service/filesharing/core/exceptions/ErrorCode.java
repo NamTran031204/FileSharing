@@ -41,6 +41,8 @@ public enum ErrorCode {
     FOLDER_NOT_IN_TRASH("5405", "Folder is not in trash", HttpStatus.BAD_REQUEST),
     FOLDER_DOWNLOAD_TOO_LARGE("5406", "Folder is too large to download at once", HttpStatus.BAD_REQUEST),
     FOLDER_DOWNLOAD_BUSY("5407", "Too many folder downloads in progress", HttpStatus.TOO_MANY_REQUESTS),
+    ASSET_NAME_CONFLICT("5408", "A file with the same name already exists", HttpStatus.CONFLICT),
+    ASSET_PROCESSING("5409", "File is still being processed", HttpStatus.CONFLICT),
 
     SESSION_NOT_FOUND("5501", "Upload session not found", HttpStatus.NOT_FOUND),
     UPLOAD_INCOMPLETE("5502", "Upload is incomplete", HttpStatus.BAD_REQUEST),

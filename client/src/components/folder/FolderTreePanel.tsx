@@ -9,7 +9,8 @@ import {
   SlidersOutlined,
 } from '@ant-design/icons';
 import { Button, Input, Segmented, Tooltip } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { type HTMLAttributes, type ReactNode, useRef, useState } from 'react';
+import { DROP_ACTIVE_CLASS } from '../../utils/itemDnd';
 import ActionDropdown, { type ActionDropdownItem } from '../core/common/ActionDropdown.tsx';
 import i18n from '../../i18n';
 
@@ -26,17 +27,39 @@ interface TreeItemProps {
   onSelect: (id: string | number) => void;
   /** Chi truyen cho node cap 0 (root project) — nut collapse ca panel dat canh ten project */
   trailingAction?: ReactNode;
+  /** prop dich tha cho node, null = goc project */
+  dropProps?: (folderId: string | null) => HTMLAttributes<HTMLElement>;
 }
 
-const TreeItem = ({ item, level, activeId, onSelect, trailingAction }: TreeItemProps) => {
+const TreeItem = ({ item, level, activeId, onSelect, trailingAction, dropProps }: TreeItemProps) => {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = item.children && item.children.length > 0;
   const isActive = activeId === item.id;
+  const drop = dropProps?.(item.id === 'root' ? null : String(item.id));
+  // giu item tren node dong 600ms thi tu mo
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stopTimer = () => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = undefined;
+  };
 
   return (
     <div>
       <div
-        className={`flex items-center gap-2 rounded-md cursor-pointer transition-all duration-150 text-sm mb-0.5 ${
+        {...drop}
+        onDragOver={(e) => {
+          drop?.onDragOver?.(e);
+          if (!expanded && !hoverTimer.current) hoverTimer.current = setTimeout(() => setExpanded(true), 600);
+        }}
+        onDragLeave={(e) => {
+          drop?.onDragLeave?.(e);
+          stopTimer();
+        }}
+        onDrop={(e) => {
+          drop?.onDrop?.(e);
+          stopTimer();
+        }}
+        className={`flex items-center gap-2 rounded-md cursor-pointer transition-all duration-150 text-sm mb-0.5 ${DROP_ACTIVE_CLASS} ${
           isActive
             ? 'bg-accent/15 text-primary font-semibold'
             : 'text-foreground hover:bg-background'
@@ -78,6 +101,7 @@ const TreeItem = ({ item, level, activeId, onSelect, trailingAction }: TreeItemP
               level={level + 1}
               activeId={activeId}
               onSelect={onSelect}
+              dropProps={dropProps}
             />
           ))}
         </div>
@@ -101,6 +125,7 @@ interface FolderTreePanelProps {
   onToggleAdvanced: () => void;
   /** Actions cho nut New (Upload File / Upload Folder) — dung chung cho ca 2 trigger (day du + rail thu gon) */
   newActions: ActionDropdownItem<unknown>[];
+  dropProps?: TreeItemProps['dropProps'];
 }
 
 const FolderTreePanel = ({
@@ -116,6 +141,7 @@ const FolderTreePanel = ({
   advancedOpen,
   onToggleAdvanced,
   newActions,
+  dropProps,
 }: FolderTreePanelProps) => {
   if (collapsed) {
     return (
@@ -230,6 +256,7 @@ const FolderTreePanel = ({
             level={0}
             activeId={activeId}
             onSelect={onSelect}
+            dropProps={dropProps}
             trailingAction={
               <button
                 type="button"

@@ -11,7 +11,6 @@ public interface FolderRepo extends MongoRepository<FolderEntity, String> {
     Optional<FolderEntity> findByLinkToken(String token);
     Optional<FolderEntity> findByLinkProofToken(String token);
     List<FolderEntity> findByParentFolderId(String parentFolderId);
-    Optional<FolderEntity> findByProjectIdAndParentFolderIdAndFolderName(String projectId, String parentFolderId, String folderName);
     List<FolderEntity> findByAncestorIdsContaining(String ancestorId);
     List<FolderEntity> findByProjectIdAndAncestorIdsContaining(String projectId, String ancestorId);
 }
