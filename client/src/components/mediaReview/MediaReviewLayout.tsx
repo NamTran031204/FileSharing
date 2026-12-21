@@ -13,6 +13,8 @@ import type { ReviewSidebarTab } from './sidebar/ReviewSidebar';
 import { Action, MediaType } from '../../api/api/index.defs';
 import type { ImageViewDataDto } from '../../api/api/index.defs';
 import { useStore } from '../../store';
+import { useLayoutMode } from '../../utils/responsive.util';
+import { useOrientation } from './useOrientation';
 
 export interface MediaReviewLayoutProps {
   children: ReactNode;
@@ -21,7 +23,7 @@ export interface MediaReviewLayoutProps {
   assetId: string;
   versionParam?: string | null;
   /** Called after version switch so the caller can clear drawn shapes etc. */
-  onVersionChange?: () => void;
+  onVersionChange?: (versionNumber: number) => void;
   /** Opens the A/B compare modal (image-specific). Undefined disables the Compare button. */
   onCompare?: () => void;
   /** Dang so sanh: nut so sanh doi label/mau do. */
@@ -60,8 +62,13 @@ const MediaReviewLayout = observer(({
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const layoutMode = useLayoutMode();
+  const portrait = useOrientation();
+  const isPhone = layoutMode === 'phone';
+  // man doc hep: binh luan nam duoi media; panel Lop bo tren dien thoai
+  const stacked = portrait && (isPhone || layoutMode === 'tabletPortrait');
+  const [leftCollapsed, setLeftCollapsed] = useState(() => layoutMode !== 'desktop');
+  const [rightCollapsed, setRightCollapsed] = useState(() => isPhone && !portrait);
   const [activeTab, setActiveTab] = useState<ReviewSidebarTab>('comments');
   const [searchQuery, setSearchQuery] = useState('');
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -82,7 +89,7 @@ const MediaReviewLayout = observer(({
 
   const handleVersionSelect = (vn: number) => {
     reviewStore.switchVersion(vn);
-    onVersionChange?.();
+    onVersionChange?.(vn);
   };
   const handlePrev = () => {
     if (currentVersionIdx > 0) handleVersionSelect(sortedVersions[currentVersionIdx - 1].versionNumber!);
@@ -145,19 +152,20 @@ const MediaReviewLayout = observer(({
         right={topBarRight}
       />
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <LayersPanel
+      <div className={`relative flex min-h-0 flex-1 overflow-hidden ${stacked ? 'flex-col' : ''}`}>
+        {!isPhone && layoutMode !== 'tabletPortrait' && <LayersPanel
           collapsed={leftCollapsed}
           onToggleCollapsed={() => setLeftCollapsed(v => !v)}
           annotations={reviewStore.filteredAnnotations}
           highlightedAnnotationId={reviewStore.highlightedAnnotationId}
           onHighlightToggle={handleHighlightToggle}
           variant={mediaAdapter.mediaType === MediaType.VIDEO ? 'video' : 'image'}
-        />
+        />}
 
         {children}
 
         <ReviewSidebar
+          bottom={stacked}
           collapsed={rightCollapsed}
           onToggleCollapsed={() => setRightCollapsed(v => !v)}
           activeTab={activeTab}

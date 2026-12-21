@@ -127,13 +127,13 @@ export function AssetInfoSection({
           >
             <IconChevronLeft />
           </button>
-          <div className="group relative">
+          <div className="group relative" tabIndex={-1}>
             <button className="flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1 text-xs font-bold text-[var(--color-foreground)]">
               <IconClock />
               <span>v{currentVersionNumber}</span>
               <IconChevronDown />
             </button>
-            <div className="absolute right-0 top-full z-30 mt-1 hidden w-40 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] py-1 shadow-xl group-hover:block">
+            <div className="absolute right-0 top-full z-30 mt-1 hidden w-40 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] py-1 shadow-xl group-hover:block pointer-coarse:group-focus-within:block">
               {sortedVersions.slice().reverse().map(v => (
                 <button
                   key={v.versionNumber}

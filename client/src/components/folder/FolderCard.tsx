@@ -44,18 +44,18 @@ const FolderCard = <TRecord,>({
   return (
     <div
       {...cardInteractions(item, onClick)}
-      className={`group relative flex w-full cursor-pointer items-center gap-4 rounded-2xl border border-border/40 bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg ${cardStateClass(item)} ${DROP_ACTIVE_CLASS}`}
+      className={`group relative flex w-full min-w-0 cursor-pointer items-center gap-4 phone:gap-2 rounded-2xl border border-border/40 bg-card p-5 phone:p-2 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg ${cardStateClass(item)} ${DROP_ACTIVE_CLASS}`}
     >
       {item && (
         <div
-          className={`absolute left-2 top-2 transition group-hover:opacity-100 ${item.selected ? '' : 'opacity-0'}`}
+          className={`absolute left-2 top-2 transition group-hover:opacity-100 pointer-coarse:left-0 pointer-coarse:top-0 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-start pointer-coarse:justify-start pointer-coarse:p-1 pointer-coarse:opacity-100 ${item.selected ? '' : 'opacity-0'}`}
           onClick={stopPropagation}
           onDoubleClick={stopPropagation}
         >
           <Checkbox checked={item.selected} onChange={() => item.onSelect({ toggle: true, range: false })} />
         </div>
       )}
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-primary transition group-hover:bg-primary group-hover:text-white">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-primary transition group-hover:bg-primary group-hover:text-white">
         <FolderFilled className="text-lg" />
       </div>
       <div className="min-w-0 flex-1">
@@ -70,7 +70,7 @@ const FolderCard = <TRecord,>({
 
       {hasActions && (
         <div
-          className="opacity-0 transition group-hover:opacity-100"
+          className="opacity-0 transition group-hover:opacity-100 pointer-coarse:opacity-100"
           onClick={stopPropagation}
           onDoubleClick={stopPropagation}
         >

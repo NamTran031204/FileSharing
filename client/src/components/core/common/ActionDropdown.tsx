@@ -8,8 +8,9 @@ import {
     SwapOutlined,
     UndoOutlined,
 } from '@ant-design/icons';
-import {Button, Dropdown, type DropdownProps, type MenuProps} from 'antd';
-import { useMemo } from 'react';
+import {Button, Drawer, Dropdown, Menu, type DropdownProps, type MenuProps} from 'antd';
+import { useMemo, useState } from 'react';
+import { useLayoutMode } from '../../../utils/responsive.util';
 
 export interface ActionDropdownItem<TRecord> {
   title: 'view' | 'edit' | 'remove' | string;
@@ -64,6 +65,8 @@ const ActionDropdown = <TRecord,>({
   canAccess,
   trigger,
 }: ActionDropdownProps<TRecord>) => {
+  const isPhone = useLayoutMode() === 'phone';
+  const [sheetOpen, setSheetOpen] = useState(false);
   const accessCheck = canAccess ?? (() => true);
   const safeRecord = (record ?? {}) as TRecord;
 
@@ -135,6 +138,26 @@ const ActionDropdown = <TRecord,>({
     .filter(Boolean)
     .join(' ');
 
+  const defaultTrigger = (
+    <MoreOutlined className="text-base flex h-8 w-8 items-center justify-center rounded-lg bg-background/80 text-foreground shadow-sm hover:bg-card! pointer-coarse:h-11 pointer-coarse:w-11" />
+  );
+
+  // dien thoai: menu la sheet tu day man hinh
+  if (isPhone) {
+    const setOpen = (open: boolean) => {
+      setSheetOpen(open);
+      onOpenChange?.(open);
+    };
+    return (
+      <>
+        <span className="contents" onClick={() => !disabled && setOpen(true)}>{trigger ?? defaultTrigger}</span>
+        <Drawer open={sheetOpen} onClose={() => setOpen(false)} placement="bottom" height="auto" closable={false} styles={{ body: { padding: 8 } }}>
+          <Menu items={menuItems} selectable={false} onClick={() => setOpen(false)} className="border-none! [&_.ant-menu-item]:h-12! [&_.ant-menu-item]:leading-[48px]!" />
+        </Drawer>
+      </>
+    );
+  }
+
   return (
     <Dropdown
       menu={{ items: menuItems, className: combinedMenuClassName }}
@@ -143,9 +166,7 @@ const ActionDropdown = <TRecord,>({
       disabled={disabled}
       onOpenChange={onOpenChange}
     >
-      {trigger ?? (
-        <MoreOutlined className="text-base flex h-8 w-8 items-center justify-center rounded-lg bg-background/80 text-foreground shadow-sm hover:bg-card!" />
-      )}
+      {trigger ?? defaultTrigger}
     </Dropdown>
   );
 };

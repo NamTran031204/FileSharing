@@ -1643,6 +1643,43 @@
         }
       }
     },
+    "/api/folder/download-zip/check-selection" : {
+      "post" : {
+        "tags" : [ "folder-controller" ],
+        "operationId" : "checkSelectionDownload",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SelectionDownloadRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommonResponseFolderDownloadCheckDTO"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
     "/api/folder/create-tree" : {
       "post" : {
         "tags" : [ "folder-controller" ],
@@ -4221,6 +4258,54 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "401" : {
+            "description" : "Unauthorized - Invalid or missing JWT token"
+          },
+          "403" : {
+            "description" : "Forbidden - Access denied"
+          },
+          "500" : {
+            "description" : "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/folder/download-zip/selection" : {
+      "get" : {
+        "tags" : [ "folder-controller" ],
+        "operationId" : "downloadSelectionZip",
+        "parameters" : [ {
+          "name" : "projectId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "assetIds",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "name" : "folderIds",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         } ],
         "responses" : {
@@ -7247,6 +7332,26 @@
           }
         }
       },
+      "SelectionDownloadRequestDTO" : {
+        "type" : "object",
+        "properties" : {
+          "projectId" : {
+            "type" : "string"
+          },
+          "assetIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "folderIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "FolderTreeCreateRequestDTO" : {
         "type" : "object",
         "properties" : {
@@ -8386,6 +8491,9 @@
               "$ref" : "#/components/schemas/ShapeInfo"
             }
           },
+          "coordSpace" : {
+            "type" : "string"
+          },
           "status" : {
             "$ref" : "#/components/schemas/AnnotationStatus"
           },
@@ -8551,6 +8659,9 @@
             "items" : {
               "$ref" : "#/components/schemas/ShapeInfo"
             }
+          },
+          "coordSpace" : {
+            "type" : "string"
           },
           "timeCode" : {
             "$ref" : "#/components/schemas/AnnotationTimeCode"

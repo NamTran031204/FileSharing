@@ -18,6 +18,8 @@ export interface BaseShape {
   rotation?: number;
   stroke: string;
   strokeWidth: number;
+  /** true = toa do theo khung video rong 1920, nhan theo be rong khung luc ve */
+  virtual?: boolean;
 }
 
 export interface CircleShape extends BaseShape {
@@ -53,6 +55,8 @@ export interface UseKonvaCanvasOptions {
   wheelScaleBy?: number;
   defaultStrokeColor?: string;
   defaultStrokeSize?: number;
+  /** goi ngay khi mot hinh du lon duoc tao xong */
+  onShapeComplete?: (shape: Shape) => void;
 }
 
 const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
@@ -68,7 +72,12 @@ const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
     wheelScaleBy = 1.05,
     defaultStrokeColor = HOOK_DEFAULT_STROKE_COLOR,
     defaultStrokeSize = HOOK_DEFAULT_STROKE_SIZE,
+    onShapeComplete,
   } = options;
+
+  const fitScaleRef = useRef(Infinity);
+  // hai ngon: khoang cach va tam cua lan truoc
+  const pinchRef = useRef<{ distance: number; center: Point } | null>(null);
 
   const stageRef = useRef<Konva.Stage | null>(null);
   const transformerRef = useRef<Konva.Transformer | null>(null);
@@ -91,6 +100,7 @@ const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
       const scaleX = containerWidth / worldWidth;
       const scaleY = containerHeight / worldHeight;
       const nextScale = Math.min(scaleX, scaleY) * fitPadding;
+      fitScaleRef.current = nextScale;
 
       setStageScale(nextScale);
       setStagePosition({
@@ -137,7 +147,51 @@ const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
     return transform.point(pointerPosition);
   };
 
+  // du lon moi tao hinh
+  const commitShape = (start: Point, end: Point) => {
+    let newShape: Shape | null = null;
+    const base = { id: generateId(), rotation: 0, stroke: defaultStrokeColor, strokeWidth: defaultStrokeSize };
+
+    if (selectedTool === 'circle') {
+      const { x, y, radius } = getCircleProps(start, end);
+      if (radius > 2) newShape = { ...base, type: 'circle', x, y, radius };
+    }
+    if (selectedTool === 'rect') {
+      const { x, y, width, height } = getRectProps(start, end);
+      if (width > 2 && height > 2) newShape = { ...base, type: 'rect', x, y, width, height };
+    }
+
+    setIsDrawing(false);
+    setStartPoint(null);
+    setCurrentPoint(null);
+    if (newShape) {
+      const shape = newShape;
+      setDrawnShapes((prev) => [...prev, shape]);
+      onShapeComplete?.(shape);
+    }
+  };
+
+  const cancelDrawing = () => {
+    setIsDrawing(false);
+    setStartPoint(null);
+    setCurrentPoint(null);
+  };
+
+  const worldPointOf = (stage: Konva.Stage | null) => {
+    const pointerPosition = stage?.getPointerPosition();
+    return stage && pointerPosition ? getWorldPoint(stage, pointerPosition) : null;
+  };
+
+  // chuot: click diem dau roi click diem cuoi. cam ung va but: keo roi tha
+  const isDragDraw = (evt: MouseEvent) => {
+    const type = (evt as PointerEvent).pointerType;
+    return type === 'touch' || type === 'pen';
+  };
+
   const handleStageMouseDown = (e: KonvaEventObject<MouseEvent>) => {
+    // ngon thu hai la cua thao tac zoom
+    if ((e.evt as PointerEvent).isPrimary === false) return;
+
     if (selectedTool !== 'circle' && selectedTool !== 'rect') {
       if (e.target === e.target.getStage() || e.target.constructor.name === 'Image') {
         setSelectedShapeId(null);
@@ -145,74 +199,63 @@ const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
       return;
     }
 
-    const stage = e.target.getStage();
-    const pointerPosition = stage?.getPointerPosition();
-    if (!stage || !pointerPosition) return;
+    const worldPosition = worldPointOf(e.target.getStage());
+    if (!worldPosition) return;
 
-    const worldPosition = getWorldPoint(stage, pointerPosition);
-
-    if (!isDrawing) {
+    if (!isDrawing || isDragDraw(e.evt)) {
       setIsDrawing(true);
       setStartPoint(worldPosition);
       setCurrentPoint(worldPosition);
       return;
     }
 
-    if (startPoint && currentPoint) {
-      let newShape: Shape | null = null;
+    if (startPoint && currentPoint) commitShape(startPoint, currentPoint);
+  };
 
-      if (selectedTool === 'circle') {
-        const { x, y, radius } = getCircleProps(startPoint, currentPoint);
-        if (radius > 2) {
-          newShape = {
-            id: generateId(),
-            type: 'circle',
-            x,
-            y,
-            radius,
-            rotation: 0,
-            stroke: defaultStrokeColor,
-            strokeWidth: defaultStrokeSize,
-          };
-        }
-      }
-
-      if (selectedTool === 'rect') {
-        const { x, y, width, height } = getRectProps(startPoint, currentPoint);
-        if (width > 2 && height > 2) {
-          newShape = {
-            id: generateId(),
-            type: 'rect',
-            x,
-            y,
-            width,
-            height,
-            rotation: 0,
-            stroke: defaultStrokeColor,
-            strokeWidth: defaultStrokeSize,
-          };
-        }
-      }
-
-      if (newShape) {
-        setDrawnShapes((prev) => [...prev, newShape!]);
-      }
-    }
-
-    setIsDrawing(false);
-    setStartPoint(null);
-    setCurrentPoint(null);
+  const handleStagePointerUp = (e: KonvaEventObject<MouseEvent>) => {
+    if (!isDrawing || !startPoint || !isDragDraw(e.evt) || (e.evt as PointerEvent).isPrimary === false) return;
+    const end = worldPointOf(e.target.getStage()) ?? currentPoint;
+    if (end) commitShape(startPoint, end);
   };
 
   const handleStageMouseMove = (e: KonvaEventObject<MouseEvent>) => {
     if (!isDrawing || (selectedTool !== 'circle' && selectedTool !== 'rect')) return;
+    const worldPosition = worldPointOf(e.target.getStage());
+    if (worldPosition) setCurrentPoint(worldPosition);
+  };
 
-    const stage = e.target.getStage();
-    const pointerPosition = stage?.getPointerPosition();
+  // zoom quanh mot diem tren man, keep = diem do (truoc khi dich) giu nguyen noi dung
+  const zoomAt = (nextScale: number, from: Point, to: Point) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const clamped = Math.min(maxScale, Math.max(Math.min(minScale, fitScaleRef.current), nextScale));
+    const world = { x: (from.x - stage.x()) / stage.scaleX(), y: (from.y - stage.y()) / stage.scaleY() };
+    const position = { x: to.x - world.x * clamped, y: to.y - world.y * clamped };
+    // cap nhat ngay tren stage de su kien cham ke tiep khong doc gia tri cu
+    stage.scale({ x: clamped, y: clamped });
+    stage.position(position);
+    setStageScale(clamped);
+    setStagePosition(position);
+  };
 
-    if (stage && pointerPosition) {
-      setCurrentPoint(getWorldPoint(stage, pointerPosition));
-    }
+  const handleStageTouchMove = (e: KonvaEventObject<TouchEvent>) => {
+    const [a, b] = [e.evt.touches[0], e.evt.touches[1]];
+    const stage = stageRef.current;
+    if (!a || !b || !stage) return;
+    e.evt.preventDefault();
+    cancelDrawing();
+    stage.stopDrag();
+
+    const rect = stage.container().getBoundingClientRect();
+    const center = { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top };
+    const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const last = pinchRef.current;
+    pinchRef.current = { distance, center };
+    if (last) zoomAt(stage.scaleX() * (distance / last.distance), last.center, center);
+  };
+
+  const handleStageTouchEnd = () => {
+    pinchRef.current = null;
   };
 
   const handleStageWheel = (e: KonvaEventObject<WheelEvent>) => {
@@ -228,7 +271,7 @@ const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
     const scaleBy = wheelScaleBy;
     const direction = e.evt.deltaY > 0 ? -1 : 1;
     const nextScale = direction > 0 ? oldScale * scaleBy : oldScale / scaleBy;
-    const clampedScale = Math.min(maxScale, Math.max(minScale, nextScale));
+    const clampedScale = Math.min(maxScale, Math.max(Math.min(minScale, fitScaleRef.current), nextScale));
 
     const mousePointTo = {
       x: (pointerPosition.x - stagePosition.x) / oldScale,
@@ -253,7 +296,7 @@ const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
       y: containerHeight / 2,
     };
     const oldScale = stageScale;
-    const nextScale = Math.min(maxZoomBy, Math.max(minZoomBy, oldScale + delta));
+    const nextScale = Math.min(maxZoomBy, Math.max(Math.min(minZoomBy, fitScaleRef.current), oldScale + delta));
     const mousePointTo = {
       x: (basePoint.x - stagePosition.x) / oldScale,
       y: (basePoint.y - stagePosition.y) / oldScale,
@@ -328,6 +371,9 @@ const useKonvaCanvas = (options: UseKonvaCanvasOptions) => {
     currentPoint,
     handlers: {
       handleStageMouseDown,
+      handleStagePointerUp,
+      handleStageTouchMove,
+      handleStageTouchEnd,
       handleStageMouseMove,
       handleStageWheel,
       handleStageDragEnd,

@@ -48,6 +48,7 @@ public class AnnotationsServiceImpl extends BaseAuditService<AnnotationsEntity> 
     private final AssetAccessService assetAccessService;
     private final ActivityNotificationService activityNotificationService;
 
+    private static final String COORD_FRAME_1920 = "FRAME_1920";
     private static final Sort SORT_BY_CREATED_AT_ASC = Sort.by(Sort.Direction.ASC, "createdAt");
 
     // ================================================================
@@ -83,6 +84,9 @@ public class AnnotationsServiceImpl extends BaseAuditService<AnnotationsEntity> 
         assetRepo.findById(dto.getAssetId().trim())
                 .orElseThrow(() -> new UserBusinessException(ErrorCode.NOT_FOUND, "Asset not found"));
         assetAccessService.ensureAssetPermissionById(dto.getAssetId().trim(), Action.COMMENT);
+        if (dto.getCoordSpace() != null && !COORD_FRAME_1920.equals(dto.getCoordSpace())) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "coordSpace is not supported");
+        }
 
         // 3-8. Build entity
         AnnotationsEntity entity = AnnotationsEntity.builder()
@@ -94,6 +98,7 @@ public class AnnotationsServiceImpl extends BaseAuditService<AnnotationsEntity> 
                 .timeCode(dto.getTimeCode())
                 .frameNumber(dto.getFrameNumber())
                 .region(dto.getRegion())
+                .coordSpace(dto.getCoordSpace())
                 .status(AnnotationStatus.OPEN)
                 .parentCommentId(null)
                 .replyCount(0)

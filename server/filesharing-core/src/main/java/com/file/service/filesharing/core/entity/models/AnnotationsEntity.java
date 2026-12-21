@@ -37,6 +37,8 @@ public class AnnotationsEntity extends EntityAuditBase {
     private Integer frameNumber;
 
     private List<ShapeInfo> region;
+    // he toa do cua region video: null = pixel man hinh nguoi ve (du lieu cu), FRAME_1920 = khung rong 1920
+    private String coordSpace;
 
     // status
     private AnnotationStatus status;

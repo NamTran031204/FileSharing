@@ -63,7 +63,7 @@ export interface FolderAssetBodyProps<TFolder, TAsset> {
 }
 
 const SkeletonGrid = ({ rows = 1, count = 4 }: { rows?: number; count?: number }) => (
-  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 phone:grid-cols-2 phone:gap-3 phone:landscape:grid-cols-4 max-[359px]:grid-cols-1!">
     {Array.from({ length: count }).map((_, i) => (
       <div key={i} className="rounded-2xl border border-border/30 bg-card p-5">
         <Skeleton active paragraph={{ rows }} />
@@ -152,7 +152,7 @@ const FolderAssetBody = <TFolder, TAsset>({
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 phone:grid-cols-2 phone:gap-3 phone:landscape:grid-cols-4 max-[359px]:grid-cols-1!">
             {folders.map((folder, idx) => {
               const data = mapFolderToCard(folder);
               const key = getFolderKey?.(folder, idx) ?? `${data.name}-${idx}`;
@@ -201,7 +201,7 @@ const FolderAssetBody = <TFolder, TAsset>({
             </Empty>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 phone:grid-cols-2 phone:gap-3 phone:landscape:grid-cols-4 max-[359px]:grid-cols-1!">
             {assets.map((asset, idx) => {
               const data = mapAssetToCard(asset);
               const key = getAssetKey?.(asset, idx) ?? `${data.name}-${idx}`;

@@ -11,6 +11,7 @@ import UserAvatar from '../common/UserAvatar.tsx';
 import { Avatar, Button, Dropdown, Tooltip, type MenuProps } from 'antd';
 import type { ReactNode } from 'react';
 import i18n from '../../../i18n';
+import { useLayoutMode } from '../../../utils/responsive.util';
 
 export interface ContextBarParticipant {
     key: string;
@@ -62,6 +63,7 @@ const ContextActionBar = ({
     moreItems,
     right,
 }: ContextActionBarProps) => {
+    const isPhone = useLayoutMode() === 'phone';
     const items: MenuProps['items'] = [
         {
             key: 'copy-link',
@@ -77,14 +79,14 @@ const ContextActionBar = ({
     ];
 
     return (
-        <div className="z-20 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-card px-6">
+        <div className="z-20 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-card px-6 phone:gap-2 phone:px-2">
             {onBack && (
                 <Tooltip title={i18n.t('core:contextActionBar.back')}>
                     <button
                         type="button"
                         onClick={onBack}
                         aria-label={i18n.t('core:contextActionBar.back')}
-                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-all hover:bg-background hover:text-primary"
+                        className="flex h-8 w-8 shrink-0 cursor-pointer pointer-coarse:size-11 items-center justify-center rounded-lg text-foreground transition-all hover:bg-background hover:text-primary"
                     >
                         <ArrowLeftOutlined />
                     </button>
@@ -102,7 +104,7 @@ const ContextActionBar = ({
 
             <div className="flex-1" />
 
-            {participants.length > 0 && (
+            {participants.length > 0 && !isPhone && (
                 <Avatar.Group
                     max={{
                         count: MAX_VISIBLE_AVATARS,
@@ -123,7 +125,7 @@ const ContextActionBar = ({
             )}
 
             <div className="flex shrink-0 items-center gap-2">
-                {onRefresh && (
+                {onRefresh && !isPhone && (
                     <Tooltip title={i18n.t('core:contextActionBar.refresh')}>
                         <Button
                             icon={<ReloadOutlined />}
@@ -152,15 +154,16 @@ const ContextActionBar = ({
                     type="primary"
                     icon={<ShareAltOutlined />}
                     onClick={onShare}
+                    aria-label={i18n.t('core:contextActionBar.share')}
                 >
-                    {i18n.t('core:contextActionBar.share')}
+                    {!isPhone && i18n.t('core:contextActionBar.share')}
                 </Button>
                 <Dropdown menu={{ items }} placement="bottomRight" trigger={['click']}>
                     <Button icon={<EllipsisOutlined />} aria-label={i18n.t('core:contextActionBar.moreActions')} />
                 </Dropdown>
             </div>
 
-            {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+            {right && <div className="flex shrink-0 items-center gap-2 max-lg:hidden">{right}</div>}
         </div>
     );
 };

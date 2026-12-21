@@ -9,7 +9,7 @@ interface ReviewLayoutProps {
 
 const CommonLayout = ({ children, sidebarCollapsed = false }: ReviewLayoutProps) => {
   return (
-    <div className="bg-background text-primary-dark h-screen overflow-hidden flex flex-col">
+    <div className="bg-background text-primary-dark h-dvh overflow-hidden flex flex-col">
       {/* TopNavBar - Fixed Header */}
       <AppHeader />
 
@@ -19,7 +19,7 @@ const CommonLayout = ({ children, sidebarCollapsed = false }: ReviewLayoutProps)
         <AppSidebar collapsed={sidebarCollapsed} />
 
         {/* Tool & Canvas Area */}
-        <section className="flex-1 flex flex-col bg-background overflow-hidden">
+        <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background phone:pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
           {children}
         </section>
       </main>

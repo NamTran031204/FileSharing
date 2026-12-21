@@ -2,6 +2,7 @@ package org.example.filesharing.services;
 
 import org.example.filesharing.entities.dtos.folder.FolderDownloadCheckDTO;
 import org.example.filesharing.entities.dtos.folder.FolderDownloadRequestDTO;
+import org.example.filesharing.entities.dtos.folder.SelectionDownloadRequestDTO;
 import org.example.filesharing.utils.download.FolderZipPlan;
 
 import java.io.OutputStream;
@@ -14,6 +15,12 @@ public interface FolderDownloadService {
 
     /** Nhu check, them giu cho dong thoi va ghi audit DOWNLOAD; nguoi goi phai close() de tra cho. */
     Prepared prepare(String projectId, String folderId);
+
+    /** Kiem quyen DOWNLOAD tung muc da chon, mot muc sai thi tu choi ca yeu cau. */
+    FolderDownloadCheckDTO checkSelection(SelectionDownloadRequestDTO request);
+
+    /** Nhu checkSelection, them giu cho dong thoi va ghi audit nhu prepare. */
+    Prepared prepareSelection(SelectionDownloadRequestDTO request);
 
     /** Ghi zip ra out; loi doc giua file thi nem FILE_READ_ERROR. */
     void stream(Prepared prepared, OutputStream out);

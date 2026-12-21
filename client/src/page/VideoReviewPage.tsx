@@ -56,6 +56,17 @@ function storeAnnToVideoAnnotation(ann: AnnotationCore): VideoAnnotation | null 
   };
 }
 
+const FRAME_WIDTH = 1920;
+const COORD_FRAME_1920 = 'FRAME_1920';
+
+// nhan toa do va kich thuoc, giu nguyen do day net
+function scaleShape(shape: Shape, k: number, virtual: boolean): Shape {
+  if (shape.type === 'rect') {
+    return { ...shape, x: shape.x * k, y: shape.y * k, width: shape.width * k, height: shape.height * k, virtual };
+  }
+  return { ...shape, x: shape.x * k, y: shape.y * k, radius: shape.radius * k, virtual };
+}
+
 function storeAnnToShape(ann: AnnotationCore): Shape | null {
   if (!ann.region?.length || !ann.annotationId) return null;
   const si = ann.region[0];
@@ -70,6 +81,7 @@ function storeAnnToShape(ann: AnnotationCore): Shape | null {
       rotation: 0,
       stroke: SERVER_SHAPE_STROKE,
       strokeWidth: SERVER_SHAPE_STROKE_WIDTH,
+      virtual: (ann as { coordSpace?: string }).coordSpace === COORD_FRAME_1920,
     };
   }
   return {
@@ -82,6 +94,7 @@ function storeAnnToShape(ann: AnnotationCore): Shape | null {
     rotation: 0,
     stroke: SERVER_SHAPE_STROKE,
     strokeWidth: SERVER_SHAPE_STROKE_WIDTH,
+      virtual: (ann as { coordSpace?: string }).coordSpace === COORD_FRAME_1920,
   };
 }
 
@@ -128,9 +141,13 @@ const VideoReviewPage = observer(() => {
     stagePosition,
     selectedTool,
     setSelectedTool,
-    handlers: { handleStageMouseDown, handleStageMouseMove, handleStageWheel },
+    handlers: { handleStageMouseDown, handleStagePointerUp, handleStageMouseMove, handleStageWheel },
     helpers: { getCircleProps, getRectProps },
-  } = useKonvaCanvas({ worldWidth: undefined, worldHeight: undefined });
+  } = useKonvaCanvas({
+    worldWidth: undefined,
+    worldHeight: undefined,
+    onShapeComplete: (shape) => handleShapeComplete(shape),
+  });
 
   const handlePlayerTimeUpdate = (ms: number) => {
     setCurrentMs(ms);
@@ -181,12 +198,10 @@ const VideoReviewPage = observer(() => {
     return dispose;
   }, []);
 
-  const prevIsDrawing = useRef(false);
-  useEffect(() => {
-    if (prevIsDrawing.current && !isDrawing && (selectedTool === 'rect' || selectedTool === 'circle')) {
-      const newShape = drawnShapes[drawnShapes.length - 1];
-      if (!newShape) return;
-
+  const handleShapeComplete = (rawShape: Shape) => {
+      // doi ngay sang khung ao de xoay may hay doi kich thuoc khong lech hinh dang cho
+      const newShape = scaleShape(rawShape, FRAME_WIDTH / containerWidth, true);
+      setDrawnShapes(prev => prev.map(s => (s.id === newShape.id ? newShape : s)));
       const startMs = playerRef.current?.getCurrentMs() ?? currentMs;
       const endMs = startMs + DEFAULT_ANNOTATION_DURATION_MS;
 
@@ -215,9 +230,7 @@ const VideoReviewPage = observer(() => {
         setCommentText('');
         setTimeout(() => commentInputRef.current?.focus(), 50);
       }
-    }
-    prevIsDrawing.current = isDrawing;
-  }, [isDrawing, selectedTool, drawnShapes, currentMs, stageRef]);
+  };
 
   const handleCloseCommentPopup = () => {
     const id = pendingShapeIdRef.current;
@@ -256,7 +269,7 @@ const VideoReviewPage = observer(() => {
     const region = buildShapeInfoList(shapeData, { scaleX: 1, scaleY: 1 });
     const timeCode = pendingAnn ? { startMs: pendingAnn.startMs, endMs: pendingAnn.endMs } : undefined;
 
-    const result = await coreStoreRef.current.createAnnotation(commentText.trim(), region, timeCode);
+    const result = await coreStoreRef.current.createAnnotation(commentText.trim(), region, timeCode, pendingShape ? COORD_FRAME_1920 : undefined);
     if (result) {
       if (pendingId) setDrawnShapes(prev => prev.filter(s => s.id !== pendingId));
       pendingShapeIdRef.current = null;
@@ -329,7 +342,11 @@ const VideoReviewPage = observer(() => {
       .filter(a => currentMs >= a.startMs && currentMs <= a.endMs)
       .map(a => a.id),
   );
-  const renderedShapes = store.showAnnotations ? drawnShapes.filter(s => visibleIds.has(s.id)) : [];
+  const renderedShapes = store.showAnnotations
+    ? drawnShapes
+      .filter(s => visibleIds.has(s.id))
+      .map(s => (s.virtual ? scaleShape(s, containerWidth / FRAME_WIDTH, false) : s))
+    : [];
 
   const previewShape = isDrawing && startPoint && currentPoint
     ? { startPoint, currentPoint, tool: selectedTool }
@@ -352,7 +369,7 @@ const VideoReviewPage = observer(() => {
   const isReady = store.currentVersionMetadata?.processingStatus === ProcessingStatus.READY;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <MediaReviewLayout
         reviewStore={store}
         mediaAdapter={adapterRef.current}
@@ -382,7 +399,7 @@ const VideoReviewPage = observer(() => {
             {containerWidth > 0 && containerHeight > 0 && (
               <div
                 className="absolute inset-0"
-                style={{ pointerEvents: stageInteractive ? 'auto' : 'none' }}
+                style={{ pointerEvents: stageInteractive ? 'auto' : 'none', touchAction: stageInteractive ? 'none' : 'auto' }}
               >
                 <Stage
                   ref={stageRef}
@@ -392,8 +409,9 @@ const VideoReviewPage = observer(() => {
                   scaleY={stageScale}
                   x={stagePosition.x}
                   y={stagePosition.y}
-                  onMouseDown={handleStageMouseDown}
-                  onMouseMove={handleStageMouseMove}
+                  onPointerDown={handleStageMouseDown}
+                  onPointerMove={handleStageMouseMove}
+                  onPointerUp={handleStagePointerUp}
                   onWheel={handleStageWheel}
                   style={{ cursor: selectedTool === 'pan' ? 'grab' : selectedTool === 'select' ? 'default' : 'crosshair' }}
                 >
@@ -415,6 +433,8 @@ const VideoReviewPage = observer(() => {
                             strokeWidth={rs.strokeWidth}
                             fill="transparent"
                             onClick={() => setSelectedShapeId(s.id)}
+                            onTap={() => setSelectedShapeId(s.id)}
+                            hitStrokeWidth={24}
                           />
                         );
                       }
@@ -430,6 +450,8 @@ const VideoReviewPage = observer(() => {
                           strokeWidth={cs.strokeWidth}
                           fill="transparent"
                           onClick={() => setSelectedShapeId(s.id)}
+                          onTap={() => setSelectedShapeId(s.id)}
+                          hitStrokeWidth={24}
                         />
                       );
                     })}
@@ -492,7 +514,7 @@ const VideoReviewPage = observer(() => {
           )}
 
           {/* TODO(role-gating): Stream Health dang hien cho moi user. Can chot voi BA: "Admin" trong mockup la role nao (ROLE_SA he thong hay vai tro rieng cua review session)? */}
-          {isReady && <StreamHealthPanel playerRef={playerRef} />}
+          {isReady && <div className="phone:hidden"><StreamHealthPanel playerRef={playerRef} /></div>}
         </div>
 
         {/* Comment popup — appears after drawing a shape */}

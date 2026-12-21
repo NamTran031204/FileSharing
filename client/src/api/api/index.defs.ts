@@ -1009,6 +1009,64 @@ export interface ProjectStats {
   pendingReviews?: number;
 }
 
+export interface Item {
+  /**  */
+  type?: ItemType;
+
+  /**  */
+  id?: string;
+}
+
+export interface TransferRequestDto {
+  /**  */
+  items?: Item[];
+
+  /**  */
+  targetFolderId?: string;
+}
+
+export interface CommonResponseTransferResponseDto {
+  /**  */
+  isSuccessful?: boolean;
+
+  /**  */
+  data?: TransferResponseDto;
+
+  /**  */
+  code?: string;
+
+  /**  */
+  message?: string;
+}
+
+export interface TransferResponseDto {
+  /**  */
+  results?: TransferResultDto[];
+}
+
+export interface TransferResultDto {
+  /**  */
+  type?: ItemType;
+
+  /**  */
+  id?: string;
+
+  /**  */
+  status?: TransferStatus;
+
+  /**  */
+  errorCode?: string;
+
+  /**  */
+  message?: string;
+
+  /**  */
+  newId?: string;
+
+  /**  */
+  skippedCount?: number;
+}
+
 export interface ProjectCollaboratorDTO {
   /**  */
   projectId?: string;
@@ -1538,6 +1596,17 @@ export interface FolderDownloadCheckDTO {
   entries?: Entry[];
 }
 
+export interface SelectionDownloadRequestDTO {
+  /**  */
+  projectId?: string;
+
+  /**  */
+  assetIds?: string[];
+
+  /**  */
+  folderIds?: string[];
+}
+
 export interface FolderTreeCreateRequestDTO {
   /**  */
   projectId?: string;
@@ -1955,6 +2024,9 @@ export interface InitiateUploadResponseDto {
 }
 
 export interface DownloadFileRequestDto {
+  /**  */
+  fileId?: string;
+
   /**  */
   objectName?: string;
 
@@ -2416,6 +2488,9 @@ export interface AnnotationsEntity {
   region?: ShapeInfo[];
 
   /**  */
+  coordSpace?: string;
+
+  /**  */
   status?: AnnotationStatus;
 
   /**  */
@@ -2541,6 +2616,9 @@ export interface AnnotationCreateDTO {
 
   /**  */
   region?: ShapeInfo[];
+
+  /**  */
+  coordSpace?: string;
 
   /**  */
   timeCode?: AnnotationTimeCode;
@@ -4573,6 +4651,17 @@ export enum ProjectStatus {
   'COMPLETED' = 'COMPLETED'
 }
 
+export enum ItemType {
+  'ASSET' = 'ASSET',
+  'FOLDER' = 'FOLDER'
+}
+
+export enum TransferStatus {
+  'OK' = 'OK',
+  'SKIPPED' = 'SKIPPED',
+  'FAILED' = 'FAILED'
+}
+
 export enum NotificationType {
   'NEW_COMMENT' = 'NEW_COMMENT',
   'MENTION' = 'MENTION',
@@ -4582,7 +4671,9 @@ export enum NotificationType {
   'ANNOTATION_RESOLVED' = 'ANNOTATION_RESOLVED',
   'DEADLINE_REMINDER' = 'DEADLINE_REMINDER',
   'PROOF_SUBMITTED' = 'PROOF_SUBMITTED',
-  'PROJECT_MEMBER_ADDED' = 'PROJECT_MEMBER_ADDED'
+  'PROJECT_MEMBER_ADDED' = 'PROJECT_MEMBER_ADDED',
+  'COMMENT_REPLY' = 'COMMENT_REPLY',
+  'ROLE_CHANGED' = 'ROLE_CHANGED'
 }
 
 export enum ObjectPermission {

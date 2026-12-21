@@ -105,11 +105,11 @@ const AssetCard = <TRecord,>({
   return (
     <div
       {...cardInteractions(item, onClick)}
-      className={`group relative flex h-[280px] cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/40 bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${cardStateClass(item)}`}
+      className={`group relative flex h-[280px] min-w-0 phone:h-[220px] cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/40 bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg ${cardStateClass(item)}`}
     >
       {item && !item.locked && (
         <div
-          className={`absolute left-3 top-3 z-10 transition group-hover:opacity-100 ${item.selected ? '' : 'opacity-0'}`}
+          className={`absolute left-3 top-3 z-10 transition group-hover:opacity-100 pointer-coarse:left-0 pointer-coarse:top-0 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:opacity-100 ${item.selected ? '' : 'opacity-0'}`}
           onClick={stopPropagation}
           onDoubleClick={stopPropagation}
         >
@@ -118,7 +118,7 @@ const AssetCard = <TRecord,>({
       )}
       {hasActions && (
         <div
-          className="absolute right-3 top-3 z-10 opacity-0 transition group-hover:opacity-100"
+          className="absolute right-3 top-3 z-10 opacity-0 transition group-hover:opacity-100 pointer-coarse:right-1 pointer-coarse:top-1 pointer-coarse:opacity-100"
           onClick={stopPropagation}
           onDoubleClick={stopPropagation}
         >
@@ -130,7 +130,7 @@ const AssetCard = <TRecord,>({
         </div>
       )}
 
-      <div className="relative h-48 w-full overflow-hidden bg-muted/40">
+      <div className="relative h-48 w-full shrink-0 overflow-hidden bg-muted/40 phone:h-32">
         {renderPreview()}
 
         {isVideo && (
@@ -147,8 +147,8 @@ const AssetCard = <TRecord,>({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <h3 className="text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
+      <div className="flex flex-1 flex-col justify-between p-4 phone:p-2">
+        <h3 className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
           {name}
         </h3>
         <div className="mt-2 flex items-center justify-between">

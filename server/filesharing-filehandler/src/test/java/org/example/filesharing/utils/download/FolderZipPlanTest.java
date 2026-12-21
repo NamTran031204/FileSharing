@@ -32,6 +32,34 @@ class FolderZipPlanTest {
     private static final String EDITOR = "u-editor";
     private static final String P = "p1";
 
+    // ---------- tai nhieu muc da chon ----------
+
+    @Test
+    void chonFolderChaVaConCungFileBenTrongKhongGhiTrung() {
+        Tree t = new Tree();
+        FolderZipPlan plan = FolderZipPlan.buildSelection(project(), "Du an",
+                List.of(List.of(t.r, t.b), List.of(t.r)), t.assets, t.folders, t.assets, t.versions, OWNER, NOW);
+
+        assertEquals(List.of("Du an/", "Du an/R/", "Du an/R/B/", "Du an/R/B/C/", "Du an/R/Empty/"), plan.directories());
+        assertEquals(3, plan.fileCount());
+    }
+
+    @Test
+    void fileChonLeNamOGocZipVaTrungTenDuocDanhSo() {
+        Tree t = new Tree();
+        AssetEntity x = asset("x1", "x", null);
+        AssetEntity y = asset("y1", "y", t.c);
+        t.versions.put("x1", version("x1", "same.jpg", null, 1));
+        t.versions.put("y1", version("y1", "same.jpg", null, 2));
+
+        FolderZipPlan plan = FolderZipPlan.buildSelection(project(), "Du an", List.of(), List.of(x, y), t.folders,
+                List.of(), t.versions, OWNER, NOW);
+
+        assertEquals(List.of("Du an/"), plan.directories());
+        assertEquals(2, plan.files().stream().map(FolderZipPlan.FileEntry::path).distinct().count());
+        assertTrue(plan.files().stream().allMatch(f -> f.path().startsWith("Du an/same")));
+    }
+
     // ---------- du lieu ----------
 
     private static ProjectEntity project(ProjectCollaborator... members) {

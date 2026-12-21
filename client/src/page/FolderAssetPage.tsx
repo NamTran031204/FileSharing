@@ -1,5 +1,21 @@
-import { CloudUploadOutlined, CopyOutlined, FolderAddOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, ShareAltOutlined, UserOutlined } from '@ant-design/icons';
-import { Alert, Button, Modal, Select, Tag } from 'antd';
+import {canPickFolder, isCoarsePointer, useLayoutMode} from '../utils/responsive.util';
+import {collectFromFileList} from '../utils/collectUploadEntries';
+import ActionDropdown from '../components/core/common/ActionDropdown.tsx';
+import {
+    CloudUploadOutlined,
+    CopyOutlined,
+    FolderAddOutlined,
+    FolderOpenOutlined,
+    GlobalOutlined,
+    SafetyOutlined,
+    ShareAltOutlined,
+    UserOutlined,
+    MenuOutlined,
+    InfoCircleOutlined,
+    CameraOutlined,
+    PlusOutlined,
+} from '@ant-design/icons';
+import {Alert, Button, Modal, Select, Tag, Drawer} from 'antd';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -123,6 +139,12 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     const [filterStatus, setFilterStatus] = useState<string>('all');
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [insightCollapsed, setInsightCollapsed] = useState(true);
+    // man hep: cay thu muc va tom tat la drawer, chi doi phan hien thi
+    const layoutMode = useLayoutMode();
+    const treeInDrawer = layoutMode === 'phone' || layoutMode === 'tabletPortrait';
+    const [treeOpen, setTreeOpen] = useState(false);
+    const [insightOpen, setInsightOpen] = useState(false);
+    const cameraInputRef = useRef<HTMLInputElement>(null);
     // manage: quan ly thanh vien/quyen (project hoac folder); share: link va quyen tai cua folder
     const [accessModal, setAccessModal] = useState<{ kind: 'manage'; type: 'project' | 'folder'; id: string } | { kind: 'share'; id: string } | null>(null);
     const [proofSelectionsOpen, setProofSelectionsOpen] = useState(false);
@@ -632,8 +654,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             permission: Action.TRASH,
             isDanger: true,
             onClick: (record) => {
-                if (!record?.folderId) return;
-                folderStore.openDeleteFolderModal(record.folderId);
+                if (record?.folderId) transfer.confirmTrash([{ type: 'FOLDER', id: record.folderId }]);
             },
         },
     ];
@@ -678,8 +699,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             isDanger: true,
             onClick: (record) => {
                 const assetId = record?.asset?.assetId;
-                if (!assetId) return;
-                folderStore.openDeleteAssetModal(assetId);
+                if (assetId) transfer.confirmTrash([{ type: 'ASSET', id: assetId }]);
             },
         },
     ];
@@ -692,6 +712,13 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             icon: <FolderAddOutlined className="text-base text-primary" />,
             onClick: () => folderStore.openCreateFolderModal(),
         },
+        ...(isCoarsePointer() ? [{
+            title: 'capture',
+            permission: Action.UPLOAD,
+            titleCustom: i18n.t('layout:folderAssetPage.capture'),
+            icon: <CameraOutlined className="text-base text-primary" />,
+            onClick: () => cameraInputRef.current?.click(),
+        }] : []),
         {
             title: 'uploadFile',
             permission: Action.UPLOAD,
@@ -699,13 +726,16 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             icon: <CloudUploadOutlined className="text-base text-primary" />,
             onClick: () => folderStore.openUploadAssetModal(),
         },
-        {
-            title: 'uploadFolder',
-            permission: Action.UPLOAD,
-            titleCustom: i18n.t('layout:folderAssetPage.uploadFolder'),
-            icon: <FolderOpenOutlined className="text-base text-primary" />,
-            onClick: () => folderStore.openUploadFolderModal(),
-        },
+        // iOS va mot so trinh duyet di dong khong chon duoc folder
+        ...(canPickFolder() ? [
+            {
+                title: 'uploadFolder',
+                permission: Action.UPLOAD,
+                titleCustom: i18n.t('layout:folderAssetPage.uploadFolder'),
+                icon: <FolderOpenOutlined className="text-base text-primary" />,
+                onClick: () => folderStore.openUploadFolderModal(),
+            },
+        ] : []),
     ];
 
     // ActionDropdown trong FolderAssetBody khong nhan canAccess nen loc theo capability truoc khi truyen
@@ -762,8 +792,24 @@ const FolderAssetPage = observer(function FolderAssetPage() {
         </div>
     ) : null;
 
-    const contentTop = trashBanner || searchPanel || transfer.breadcrumb || transfer.toolbar ? (
+    const narrowTools = layoutMode === 'desktop' ? null : (
+        <div className="flex shrink-0 items-center gap-2">
+            {treeInDrawer && (
+                <Button size="large" icon={<MenuOutlined />} aria-label={i18n.t('folder:folderTreePanel.folderTree')} onClick={() => setTreeOpen(true)} />
+            )}
+            <div className="flex-1" />
+            {currentFolderId && folderStore.can(Action.VIEW_PROOF_SELECTIONS) && layoutMode !== 'tabletLandscape' && (
+                <Button size="large" onClick={() => setProofSelectionsOpen(true)}>
+                    {i18n.t('layout:folderAssetPage.luaChonCuaKhach')}
+                </Button>
+            )}
+            <Button size="large" icon={<InfoCircleOutlined />} aria-label={i18n.t('folder:folderInsightPanel.folderSummary')} onClick={() => setInsightOpen(true)} />
+        </div>
+    );
+
+    const contentTop = narrowTools || trashBanner || searchPanel || transfer.breadcrumb || transfer.toolbar ? (
         <>
+            {narrowTools}
             {trashBanner}
             {searchPanel}
             {transfer.breadcrumb}
@@ -778,7 +824,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             <FolderAssetCommonCrudPage<FolderListItemDTO, AssetSummaryDto>
                 sidebarCollapsed
                 topBarSlot={contextBar}
-                folderTreeSlot={
+                folderTreeSlot={treeInDrawer ? undefined : (
                     <FolderTreePanel
                         treeData={treeData}
                         activeId={currentFolderId ?? 'root'}
@@ -794,7 +840,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                         newActions={allowed(newActions)}
                         dropProps={transfer.dropProps}
                     />
-                }
+                )}
                 asideSlot={
                     <FolderInsightPanel
                         summaryItems={summaryItems}
@@ -865,6 +911,74 @@ const FolderAssetPage = observer(function FolderAssetPage() {
             />
 
             {projectActions.modals}
+
+            {treeInDrawer && (
+                <>
+                    <Drawer open={treeOpen} onClose={() => setTreeOpen(false)} placement="left" width={300} styles={{ body: { padding: 0 } }}>
+                        <FolderTreePanel
+                            treeData={treeData}
+                            activeId={currentFolderId ?? 'root'}
+                            onSelect={(id) => {
+                                setTreeOpen(false);
+                                handleTreeSelect(id);
+                            }}
+                            collapsed={false}
+                            onToggleCollapse={() => setTreeOpen(false)}
+                            searchValue={searchQuery}
+                            onSearchChange={setSearchQuery}
+                            typeFilter={typeFilter}
+                            onTypeFilterChange={setTypeFilter}
+                            advancedOpen={showAdvancedSearch}
+                            onToggleAdvanced={() => {
+                                setTreeOpen(false);
+                                setShowAdvancedSearch((value) => !value);
+                            }}
+                            newActions={[]}
+                        />
+                    </Drawer>
+                    {allowed(newActions).length > 0 && (
+                        <ActionDropdown
+                            actions={allowed(newActions)}
+                            trigger={
+                                <Button type="primary" icon={<PlusOutlined />} aria-label={i18n.t('folder:folderTreePanel.new')}
+                                    className="fixed! right-4 z-30 size-14! rounded-2xl! shadow-lg bottom-6 phone:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]" />
+                            }
+                        />
+                    )}
+                </>
+            )}
+            {layoutMode !== 'desktop' && (
+                <Drawer
+                    open={insightOpen}
+                    onClose={() => setInsightOpen(false)}
+                    placement={layoutMode === 'phone' ? 'bottom' : 'right'}
+                    width={340}
+                    height="70%"
+                >
+                    <FolderInsightPanel
+                        inDrawer
+                        summaryItems={summaryItems}
+                        processingItems={processingItems}
+                        members={members}
+                        membersLoading={membersLoading}
+                        membersError={membersError}
+                        collapsed={false}
+                        onToggle={() => setInsightOpen(false)}
+                        onManageMembers={isProjectMember && project?.myAccess?.capabilities?.includes(Action.VIEW_PEOPLE) ? projectActions.openMembers : undefined}
+                    />
+                </Drawer>
+            )}
+            <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*,video/*"
+                capture="environment"
+                hidden
+                onChange={(e) => {
+                    if (e.target.files?.length) handleUploadPicked(collectFromFileList(e.target.files));
+                    e.target.value = '';
+                }}
+            />
 
             {accessModal?.kind === 'manage' && (
                 <AccessManageModal

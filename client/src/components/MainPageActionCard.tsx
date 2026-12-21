@@ -39,7 +39,7 @@ const MainPageActionCard = ({
         <Button
             type="text"
             onClick={onClick}
-            className="group !h-auto !w-full !p-0 !text-left hover:!bg-transparent"
+            className="group !h-auto !w-full !whitespace-normal !p-0 !text-left hover:!bg-transparent"
         >
             <article
                 className="w-full rounded-2xl border border-border/50 bg-card p-7 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"

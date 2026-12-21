@@ -110,6 +110,38 @@ public record FolderZipPlan(String rootName, List<String> directories, List<Stri
                 List.copyOf(b.files), List.copyOf(b.skipped));
     }
 
+    /**
+     * Ke hoach cho nhieu muc da chon (nguoi goi da kiem quyen tung muc). folderChains: chain goc -> folder duoc chon.
+     * Folder va file nam trong folder cha da chon chi ghi mot lan; file chon le nam ngay duoi goc zip.
+     */
+    public static FolderZipPlan buildSelection(ProjectEntity project, String rootName,
+                                               List<List<FolderEntity>> folderChains, List<AssetEntity> selectedAssets,
+                                               List<FolderEntity> projectFolders, List<AssetEntity> subtreeAssets,
+                                               Map<String, MetadataEntity> latestByAssetId, String userId, Instant now) {
+        Builder b = new Builder(project, userId, now, childrenByParent(projectFolders),
+                assetsByFolder(subtreeAssets), latestByAssetId);
+        String root = ZipEntryNames.sanitize(rootName);
+        String rootDir = root + "/";
+        b.directories.add(rootDir);
+
+        // cha truoc con de con da nam trong cha thi bo qua
+        for (List<FolderEntity> chain : folderChains.stream().sorted(Comparator.comparingInt(List::size)).toList()) {
+            FolderEntity folder = chain.get(chain.size() - 1);
+            if (!b.seen.add(folder.getFolderId())) {
+                continue;
+            }
+            String dir = rootDir + b.names.claim(rootDir, folder.getFolderName()) + "/";
+            b.directories.add(dir);
+            b.addAssets(folder.getFolderId(), dir);
+            b.walk(folder.getFolderId(), chain, dir);
+        }
+        selectedAssets.stream()
+                .filter(a -> !b.seen.contains(key(a.getFolderId())))
+                .forEach(a -> b.addAsset(a, rootDir));
+        return new FolderZipPlan(root, List.copyOf(b.directories), List.copyOf(b.lockedDirectories),
+                List.copyOf(b.files), List.copyOf(b.skipped));
+    }
+
     // ---------- noi bo ----------
 
     private static String key(String folderId) {
@@ -172,15 +204,17 @@ public record FolderZipPlan(String rootName, List<String> directories, List<Stri
         private void addAssets(String folderKey, String dir) {
             List<AssetEntity> list = new ArrayList<>(assets.getOrDefault(folderKey, List.of()));
             list.sort(Comparator.comparing(AssetEntity::getAssetName, Comparator.nullsLast(Comparator.naturalOrder())));
-            for (AssetEntity a : list) {
-                MetadataEntity v = versions.get(a.getAssetId());
-                if (v == null) {
-                    skipped.add(new Skipped(dir + names.claim(dir, a.getAssetName()), Reason.NO_COMPLETED_VERSION));
-                    continue;
-                }
-                String name = names.claim(dir, firstNonBlank(v.getDownloadFileName(), v.getFileName(), a.getAssetName()));
-                files.add(new FileEntry(dir + name, v.getObjectName(), v.getFileSize() == null ? 0L : v.getFileSize()));
+            list.forEach(a -> addAsset(a, dir));
+        }
+
+        private void addAsset(AssetEntity a, String dir) {
+            MetadataEntity v = versions.get(a.getAssetId());
+            if (v == null) {
+                skipped.add(new Skipped(dir + names.claim(dir, a.getAssetName()), Reason.NO_COMPLETED_VERSION));
+                return;
             }
+            String name = names.claim(dir, firstNonBlank(v.getDownloadFileName(), v.getFileName(), a.getAssetName()));
+            files.add(new FileEntry(dir + name, v.getObjectName(), v.getFileSize() == null ? 0L : v.getFileSize()));
         }
 
         private void walk(String parentId, List<FolderEntity> chain, String dir) {

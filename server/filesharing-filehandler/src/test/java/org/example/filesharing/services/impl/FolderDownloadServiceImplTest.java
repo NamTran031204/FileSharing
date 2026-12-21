@@ -15,6 +15,7 @@ import com.file.service.filesharing.core.setting.SettingKey;
 import org.example.filesharing.entities.dtos.auditlog.AuditLogCreateDTO;
 import org.example.filesharing.entities.dtos.folder.FolderDownloadCheckDTO;
 import org.example.filesharing.entities.dtos.folder.FolderDownloadRequestDTO;
+import org.example.filesharing.entities.dtos.folder.SelectionDownloadRequestDTO;
 import org.example.filesharing.repositories.FolderRepo;
 import org.example.filesharing.repositories.ProjectRepo;
 import org.example.filesharing.services.AccessService;
@@ -206,6 +207,74 @@ class FolderDownloadServiceImplTest {
         // neu cho khong duoc tra thi lan 3 da la BUSY
         RuntimeException e = assertThrows(RuntimeException.class, () -> service.prepare(P, "r"));
         assertFalse(e instanceof FileBusinessException);
+    }
+
+    // ---------- tai nhieu muc da chon ----------
+
+    private static SelectionDownloadRequestDTO selection(List<String> assetIds, List<String> folderIds) {
+        return new SelectionDownloadRequestDTO(P, assetIds, folderIds);
+    }
+
+    private static AssetEntity active(String id, String projectId, boolean trash) {
+        AssetEntity a = AssetEntity.builder().assetId(id).assetName(id).projectId(projectId).folderId("r").build();
+        a.setIsActive(true);
+        a.setIsTrash(trash);
+        return a;
+    }
+
+    private ErrorCode selectionError(SelectionDownloadRequestDTO request) {
+        return assertThrows(RuntimeException.class, () -> service.checkSelection(request)) instanceof FileBusinessException f
+                ? f.getErrorCode() : ErrorCode.BAD_REQUEST;
+    }
+
+    @Test
+    void chonNhieuMucKiemQuyenTungMuc() {
+        when(mongoTemplate.find(any(Query.class), eq(AssetEntity.class)))
+                .thenReturn(List.of(active("a1", P, false), active("a2", P, false)));
+
+        assertEquals(2, service.checkSelection(selection(List.of("a1", "a2"), null)).getFileCount());
+
+        verify(accessService).require(ResourceRef.asset("a1"), Action.DOWNLOAD);
+        verify(accessService).require(ResourceRef.asset("a2"), Action.DOWNLOAD);
+        verify(accessService, never()).require(ResourceRef.project(P), Action.DOWNLOAD);
+    }
+
+    @Test
+    void motMucKhongQuyenThiTuChoiCaYeuCau() {
+        when(mongoTemplate.find(any(Query.class), eq(AssetEntity.class)))
+                .thenReturn(List.of(active("a1", P, false)));
+        when(accessService.require(ResourceRef.asset("a1"), Action.DOWNLOAD))
+                .thenThrow(new FileBusinessException(ErrorCode.ACTION_NOT_ALLOWED));
+
+        assertEquals(ErrorCode.ACTION_NOT_ALLOWED, selectionError(selection(List.of("a1"), List.of("r"))));
+        assertThrows(FileBusinessException.class, () -> service.prepareSelection(selection(List.of("a1"), null)));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void mucKhongTonTaiKhacProjectHoacTrongThungRacBiTuChoi() {
+        when(mongoTemplate.find(any(Query.class), eq(AssetEntity.class))).thenReturn(List.of());
+        assertEquals(ErrorCode.FILE_NOT_FOUND, selectionError(selection(List.of("khong-co"), null)));
+        when(mongoTemplate.find(any(Query.class), eq(AssetEntity.class))).thenReturn(List.of(active("a1", "p-khac", false)));
+        assertEquals(ErrorCode.FILE_NOT_FOUND, selectionError(selection(List.of("a1"), null)));
+        when(mongoTemplate.find(any(Query.class), eq(AssetEntity.class))).thenReturn(List.of(active("a1", P, true)));
+        assertEquals(ErrorCode.FILE_NOT_FOUND, selectionError(selection(List.of("a1"), null)));
+        root.setIsTrash(true);
+        assertEquals(ErrorCode.FOLDER_NOT_FOUND, selectionError(selection(null, List.of("r"))));
+        verify(accessService, never()).require(any(), any());
+    }
+
+    @Test
+    void soMucPhaiTu1Den100() {
+        assertEquals(ErrorCode.BAD_REQUEST, selectionError(selection(null, null)));
+        List<String> many = java.util.stream.IntStream.range(0, 101).mapToObj(i -> "a" + i).toList();
+        assertEquals(ErrorCode.BAD_REQUEST, selectionError(selection(many, null)));
+    }
+
+    @Test
+    void chonNhieuMucVanApTranDungLuong() {
+        when(settings.dataSize(SettingKey.DOWNLOAD_FOLDER_MAX_BYTES)).thenReturn(DataSize.ofBytes(1));
+        assertEquals(ErrorCode.FOLDER_DOWNLOAD_TOO_LARGE, selectionError(selection(null, List.of("r"))));
     }
 
     // ---------- U18 ----------

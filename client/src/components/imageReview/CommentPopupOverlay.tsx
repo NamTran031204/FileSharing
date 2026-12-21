@@ -1,5 +1,6 @@
 import { IconX } from './icons/ReviewIcons';
 import i18n from '../../i18n';
+import { useLayoutMode } from '../../utils/responsive.util';
 
 interface CommentPopupOverlayProps {
   position: { x: number; y: number };
@@ -22,10 +23,12 @@ export function CommentPopupOverlay({
   onSubmit,
   onClose,
 }: CommentPopupOverlayProps) {
+  // dien thoai: o nhap la sheet o day man, khong bam theo vi tri hinh
+  const isPhone = useLayoutMode() === 'phone';
   return (
     <div
-      className="fixed z-50 w-72 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4 shadow-2xl"
-      style={{
+      className="fixed z-50 w-72 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4 shadow-2xl phone:inset-x-0 phone:bottom-0 phone:w-full phone:rounded-b-none phone:pb-[calc(1rem+env(safe-area-inset-bottom))]"
+      style={isPhone ? undefined : {
         top: Math.min(window.innerHeight - 260, Math.max(80, position.y - 120)),
         left: Math.min(window.innerWidth - 320, Math.max(60, position.x + 16)),
       }}
@@ -46,7 +49,7 @@ export function CommentPopupOverlay({
           onChange={e => onTextChange(e.target.value)}
           placeholder={i18n.t('review:commentPopupOverlay.typeAComment')}
           rows={3}
-          className="w-full resize-none rounded-lg border border-[var(--color-border)]/50 bg-[var(--color-background)] p-2.5 text-xs text-[var(--color-foreground)] outline-none transition-all placeholder:text-[var(--color-muted-foreground)]/50 focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]/20"
+          className="w-full resize-none rounded-lg border border-[var(--color-border)]/50 bg-[var(--color-background)] p-2.5 text-xs pointer-coarse:text-base text-[var(--color-foreground)] outline-none transition-all placeholder:text-[var(--color-muted-foreground)]/50 focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]/20"
         />
         {annotationError && (
           <p className="text-[10px] text-[var(--color-destructive)]">{annotationError}</p>

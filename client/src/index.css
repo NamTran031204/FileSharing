@@ -32,6 +32,21 @@
   --color-canvas-border: hsl(252 30% 28%);   /* viền các khối nổi */
 }
 
+/* dien thoai: hep, hoac cam ung nam ngang; khop useLayoutMode */
+@custom-variant phone {
+  @media (max-width: 767.98px), (pointer: coarse) and (max-height: 499.98px) {
+    @slot;
+  }
+}
+
+/* cam ung: nut cua antd du lon de cham */
+@media (pointer: coarse) {
+  .ant-btn:not(.ant-btn-link) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 /* html:root de thang bien cua ReactToastify.css nap sau */
 html:root {
   --toastify-font-family: var(--font-sans);

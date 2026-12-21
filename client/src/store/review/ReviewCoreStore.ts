@@ -381,6 +381,7 @@ export class ReviewCoreStore {
     commentText: string,
     region: ShapeInfo[],
     timeCode?: { startMs: number; endMs: number },
+    coordSpace?: string,
   ): Promise<AnnotationsEntity | null> {
     runInAction(() => { this.isSaving = true; });
     try {
@@ -391,6 +392,7 @@ export class ReviewCoreStore {
           commentBody: { body: commentText, userMentions: [] },
           mediaType: this.mediaType,
           region,
+          coordSpace,
           timeCode: timeCode
             ? { startMs: String(timeCode.startMs), endMs: String(timeCode.endMs) }
             : undefined,

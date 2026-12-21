@@ -1,3 +1,4 @@
+import { isCoarsePointer } from '../../utils/responsive.util';
 import { Circle, Image as KonvaImage, Layer, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import type { KonvaShapeData } from '../../utils/coordinateTransform';
@@ -25,6 +26,9 @@ interface CanvasState {
   zoomPercent: number;
   handlers: {
     handleStageMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+    handleStagePointerUp: (e: Konva.KonvaEventObject<MouseEvent>) => void;
+    handleStageTouchMove: (e: Konva.KonvaEventObject<TouchEvent>) => void;
+    handleStageTouchEnd: () => void;
     handleStageMouseMove: (e: Konva.KonvaEventObject<MouseEvent>) => void;
     handleStageWheel: (e: Konva.KonvaEventObject<WheelEvent>) => void;
     handleStageDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => void;
@@ -133,7 +137,7 @@ export function ImagePlayer({
           (containerRef as React.RefCallback<HTMLDivElement>)(el);
           viewportDivRef.current = el;
         }}
-        className="relative flex w-full flex-1 items-center justify-center overflow-hidden"
+        className="relative flex w-full flex-1 touch-none items-center justify-center overflow-hidden"
         style={{ cursor: viewportCursor }}
       >
         {(isImageLoading || isInitialLoading) && (
@@ -147,12 +151,16 @@ export function ImagePlayer({
             ref={stageRef}
             width={containerWidth}
             height={containerHeight}
-            onMouseDown={handlers.handleStageMouseDown}
-            onMouseMove={handlers.handleStageMouseMove}
+            onPointerDown={handlers.handleStageMouseDown}
+            onPointerMove={handlers.handleStageMouseMove}
+            onPointerUp={handlers.handleStagePointerUp}
+            onTouchMove={handlers.handleStageTouchMove}
+            onTouchEnd={handlers.handleStageTouchEnd}
             onWheel={handlers.handleStageWheel}
             scale={{ x: stageScale, y: stageScale }}
             position={stagePosition}
-            draggable={selectedTool === 'pan'}
+            // cam ung: mot ngon keo anh ca khi dang o cong cu chon
+            draggable={selectedTool === 'pan' || (selectedTool === 'select' && isCoarsePointer())}
             onDragEnd={handlers.handleStageDragEnd}
           >
             <Layer>
@@ -179,6 +187,8 @@ export function ImagePlayer({
                       strokeWidth={shape.strokeWidth}
                       opacity={opacity}
                       onClick={onClick}
+                      onTap={onClick}
+                      hitStrokeWidth={isCoarsePointer() ? 24 : 'auto'}
                     />
                   );
                 }
@@ -191,6 +201,8 @@ export function ImagePlayer({
                     strokeWidth={shape.strokeWidth}
                     opacity={opacity}
                     onClick={onClick}
+                    onTap={onClick}
+                    hitStrokeWidth={isCoarsePointer() ? 24 : 'auto'}
                   />
                 );
               })}

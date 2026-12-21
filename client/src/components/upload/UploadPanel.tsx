@@ -34,7 +34,7 @@ const UploadPanel = observer(() => {
     return (
         <div
             data-testid="upload-panel"
-            className="fixed bottom-4 right-4 z-[1100] w-80 rounded-xl border border-border bg-card p-4 shadow-lg"
+            className="fixed bottom-4 right-4 z-[1100] w-80 max-w-[calc(100vw-2rem)] phone:bottom-20 rounded-xl border border-border bg-card p-4 shadow-lg"
         >
             <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">

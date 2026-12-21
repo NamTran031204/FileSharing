@@ -1,8 +1,11 @@
 import {
   LogoutOutlined,
   PlusOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Drawer } from 'antd';
+import LanguageSwitcher from './LanguageSwitcher.tsx';
+import {useLayoutMode} from '../../../utils/responsive.util';
 import { observer } from 'mobx-react-lite';
 import { useNavigate, useLocation } from 'react-router-dom';
 import CreateProjectModal, {type CreateProjectFormValues} from "../../project/CreateProjectModal.tsx";
@@ -31,10 +34,16 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
   const location = useLocation();
   const {sessionStore} = useStore();
   const [isHovering, setIsHovering] = useState(false);
+  const [isMeOpen, setIsMeOpen] = useState(false);
+  const layoutMode = useLayoutMode();
+  const isPhone = layoutMode === 'phone';
+  // duoi 1280px sidebar luon thu gon, khong mo rong khi hover/cham
+  const compact = layoutMode !== 'desktop';
+  const isCollapsed = collapsed || compact;
 
   // isExpanded: dang hien day du label (mo rong that su, hoac dang thu gon nhung hover)
-  const isExpanded = !collapsed || isHovering;
-  const isOverlay = collapsed && isHovering;
+  const isExpanded = !isCollapsed || (!compact && isHovering);
+  const isOverlay = isCollapsed && isExpanded;
   // label luon render voi be rong co dinh (hang khong doi chieu cao khi sidebar co/gian), chi fade
   const labelClass = `w-44 shrink-0 text-left transition-opacity duration-200 ${isExpanded ? 'opacity-100' : 'opacity-0'}`;
 
@@ -121,20 +130,62 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
         }
     };
 
+  // bottom nav cua dien thoai: 4 muc dau, phan con lai nam trong "Toi"
+  const bottomItems = menuItems.filter((m) => ['/home', '/dashboard', '/projects', '/shared-with-me'].includes(m.key));
+  const bottomClass = (active: boolean) =>
+      `flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-semibold ${active ? 'bg-accent/20 text-primary-dark shadow-[inset_0_3px_0_var(--color-primary)]' : 'text-muted-foreground'}`;
+
   return (
       <>
+          {/* phia quan tri khong thiet ke lai cho dien thoai */}
+          {isPhone && !adminSide && userLoaded && (
+              <nav data-bottom-nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border/40 bg-card pb-[env(safe-area-inset-bottom)]">
+                  {bottomItems.map((item) => (
+                      <button key={item.key} type="button" onClick={() => handleItemClick(item.key)} className={bottomClass(item.isActive)}>
+                          <span className="text-xl leading-none">{item.icon}</span>
+                          <span className="w-full truncate">{item.key === '/shared-with-me' ? i18n.t('core:appSidebar.sharedShort')
+                              : item.key === '/dashboard' ? i18n.t('core:appSidebar.dashboardShort') : item.label}</span>
+                      </button>
+                  ))}
+                  <button type="button" onClick={() => setIsMeOpen(true)} className={bottomClass(location.pathname === '/profile')}>
+                      <span className="text-xl leading-none"><UserOutlined /></span>
+                      <span>{i18n.t('core:appSidebar.me')}</span>
+                  </button>
+              </nav>
+          )}
+          <Drawer
+              open={isPhone && isMeOpen}
+              onClose={() => setIsMeOpen(false)}
+              placement="bottom"
+              height="auto"
+              title={i18n.t('core:appSidebar.me')}
+          >
+              <div className="flex flex-col gap-3">
+                  <Button size="large" block icon={<UserOutlined />} onClick={() => { setIsMeOpen(false); navigate('/profile'); }}>
+                      {i18n.t('core:appSidebar.profile')}
+                  </Button>
+                  <Button size="large" block type="primary" icon={<PlusOutlined />} onClick={() => { setIsMeOpen(false); handleOpenCreateProject(); }}>
+                      {i18n.t('core:appSidebar.newProject')}
+                  </Button>
+                  <div className="flex justify-center"><LanguageSwitcher /></div>
+                  <Button size="large" block danger icon={<LogoutOutlined />} onClick={handleLogout}>
+                      {i18n.t('core:appSidebar.logout')}
+                  </Button>
+              </div>
+          </Drawer>
+
           {/* Div giu cho trong flex layout: width co dinh theo trang thai nghi, KHONG doi khi hover */}
           <div
-              className={`hidden md:block relative h-full transition-[width] duration-200 ${collapsed ? 'w-[72px]' : 'w-64'}`}
-              onMouseEnter={() => collapsed && setIsHovering(true)}
-              onMouseLeave={() => collapsed && setIsHovering(false)}
+              className={`${isPhone ? 'hidden' : 'block'} relative h-full shrink-0 transition-[width] duration-200 ${isCollapsed ? 'w-[72px]' : 'w-64'}`}
+              onMouseEnter={() => isCollapsed && setIsHovering(true)}
+              onMouseLeave={() => isCollapsed && setIsHovering(false)}
           >
               <aside
                   className={`
                     flex flex-col absolute inset-y-0 left-0 px-3 py-6 gap-4 bg-background border-none overflow-hidden
                     transition-[width,box-shadow] duration-200
                     ${isExpanded ? 'w-64' : 'w-[72px]'}
-                    ${collapsed ? 'z-30' : 'z-0'}
+                    ${isCollapsed ? 'z-30' : 'z-0'}
                     ${isOverlay ? 'canvas-shadow' : ''}
                   `}
               >

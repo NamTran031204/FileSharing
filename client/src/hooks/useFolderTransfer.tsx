@@ -7,6 +7,10 @@ import type { CardItemState } from '../components/core/crud/cardItem';
 import DropBreadcrumb, { type DropCrumb } from '../components/folder/DropBreadcrumb';
 import MoveCopyDialog from '../components/folder/MoveCopyDialog';
 import SelectionToolbar from '../components/folder/SelectionToolbar';
+import { isCoarsePointer } from '../utils/responsive.util';
+import { API_BASE } from '../api/baseApi';
+import { AssetControllerService } from '../api/api/AssetControllerService';
+import { FolderControllerService } from '../api/api/FolderControllerService';
 import i18n from '../i18n';
 import { useStore } from '../store';
 import { dropTargetProps, endItemDrag, fromKey, itemKey, startItemDrag } from '../utils/itemDnd';
@@ -131,6 +135,61 @@ export function useFolderTransfer({
         }
     };
 
+    // tai nhieu muc: kiem quyen va tran truoc bang POST roi de trinh duyet tu tai zip
+    const download = async (items: TransferItem[]) => {
+        if (!projectId || !items.length) return;
+        const assetIds = items.filter((i) => i.type === 'ASSET').map((i) => i.id);
+        const folderIds = items.filter((i) => i.type === 'FOLDER').map((i) => i.id);
+        try {
+            const res = await FolderControllerService.checkSelection({ body: { projectId, assetIds, folderIds } });
+            if (!res?.isSuccessful) throw new Error(res?.message);
+            const query = new URLSearchParams({ projectId });
+            assetIds.forEach((id) => query.append('assetIds', id));
+            folderIds.forEach((id) => query.append('folderIds', id));
+            const link = document.createElement('a');
+            link.href = `${API_BASE}/folder/download-zip/selection?${query.toString()}`;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            selection.clear();
+        } catch (error) {
+            uiUtils.showError(error instanceof Error && error.message ? error.message : i18n.t('layout:transfer.downloadFailed'));
+        }
+    };
+
+    // chi dua vao thung rac, goi tung muc de muc loi khong chan muc con lai
+    const trash = (items: TransferItem[]) => {
+        if (!items.length) return;
+        Modal.confirm({
+            title: i18n.t('layout:transfer.trashConfirm', { count: items.length }),
+            content: items.slice(0, 5).map(nameOf).join(', ') + (items.length > 5 ? '…' : ''),
+            okText: i18n.t('layout:transfer.trash'),
+            okButtonProps: { danger: true },
+            onOk: async () => {
+                const failed: string[] = [];
+                for (const item of items) {
+                    try {
+                        const res = item.type === 'FOLDER'
+                            ? await FolderControllerService.moveToTrash({ folderId: item.id })
+                            : await AssetControllerService.moveToTrash({ assetId: item.id });
+                        if (!res?.isSuccessful) throw new Error(res?.message);
+                    } catch (error) {
+                        failed.push(`${nameOf(item)}${error instanceof Error && error.message ? `: ${error.message}` : ''}`);
+                    }
+                }
+                const done = items.length - failed.length;
+                if (done) uiUtils.showSuccess(i18n.t('layout:transfer.trashed', { count: done }));
+                if (failed.length) {
+                    uiUtils.showError(i18n.t('layout:transfer.trashFailed', { count: failed.length }) + ' ' + failed.slice(0, 3).join(' · '));
+                }
+                selection.clear();
+                onChanged();
+            },
+        });
+    };
+
     const copyToClipboard = (mode: 'copy' | 'cut', items: TransferItem[]) => {
         if (!projectId || !items.length || !(mode === 'cut' ? canMove : canCopy)) return;
         clipboardStore.set(mode, projectId, items.map((i) => ({ ...i, name: nameOf(i) })));
@@ -190,8 +249,10 @@ export function useFolderTransfer({
             itemKey: key,
             selected: selection.selected.has(key),
             cut: cutKeys.has(key),
+            selecting: selectedItems.length > 0,
             onSelect: (mods) => selection.select(key, mods),
-            rootProps: {
+            // cam ung: khong keo tha, khong chuot phai de nhuong cho nhan giu
+            rootProps: isCoarsePointer() ? { onContextMenu: (e: ReactMouseEvent) => e.preventDefault() } : {
                 draggable: canMove || canCopy,
                 onDragStart: (e) => {
                     const keys = keysFor(key);
@@ -242,6 +303,10 @@ export function useFolderTransfer({
             count={selectedItems.length}
             canMove={canMove}
             canCopy={canCopy}
+            canDownload={canCopy}
+            canTrash={folderStore.can(Action.TRASH)}
+            onDownload={() => void download(selectedItems)}
+            onTrash={() => trash(selectedItems)}
             onMove={() => setDialog({ mode: 'move', items: selectedItems })}
             onCopy={() => setDialog({ mode: 'copy', items: selectedItems })}
             onClear={selection.clear}
@@ -302,6 +367,7 @@ export function useFolderTransfer({
         breadcrumb,
         overlays,
         clearSelection: selection.clear,
+        confirmTrash: trash,
         openDialog: (mode: TransferMode, items: TransferItem[]) => setDialog({ mode, items }),
     };
 }

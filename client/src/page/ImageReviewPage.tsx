@@ -33,10 +33,24 @@ const ImageReviewPage = observer(() => {
     selectedTool, setSelectedTool,
     drawnShapes, setDrawnShapes, setSelectedShapeId,
     isDrawing, startPoint, currentPoint,
-    handlers: { handleStageMouseDown, handleStageMouseMove, handleStageWheel, handleStageDragEnd, handleZoomIn, handleZoomOut, handleDragEnd, handleTransformEnd },
+    handlers: { handleStageMouseDown, handleStagePointerUp, handleStageTouchMove, handleStageTouchEnd, handleStageMouseMove, handleStageWheel, handleStageDragEnd, handleZoomIn, handleZoomOut, handleDragEnd, handleTransformEnd },
     helpers: { getCircleProps, getRectProps },
     zoomPercent,
-  } = useKonvaCanvas({ worldWidth: bgImage?.width, worldHeight: bgImage?.height });
+  } = useKonvaCanvas({
+    worldWidth: bgImage?.width,
+    worldHeight: bgImage?.height,
+    // ve xong thi mo o nhap binh luan canh hinh
+    onShapeComplete: (shape) => {
+      pendingShapeIdRef.current = shape.id;
+      const stage = stageRef.current;
+      const pos = stage?.getPointerPosition();
+      if (!pos) return;
+      const rect = stage?.container().getBoundingClientRect();
+      setCommentPopup({ x: (rect?.left ?? 0) + pos.x, y: (rect?.top ?? 0) + pos.y });
+      setCommentText('');
+      setTimeout(() => commentInputRef.current?.focus(), 50);
+    },
+  });
 
   const [activeMode, setActiveMode] = useState<MarkupMode>('select');
   const [activeShape, setActiveShape] = useState<ShapeTool>('rectangle');
@@ -66,22 +80,6 @@ const ImageReviewPage = observer(() => {
       bgImage.height / store.imageData.dimensions.height,
     );
   }, [bgImage, store.imageData, store]);
-
-  const prevIsDrawing = useRef(false);
-  useEffect(() => {
-    if (prevIsDrawing.current && !isDrawing && (selectedTool === 'rect' || selectedTool === 'circle')) {
-      pendingShapeIdRef.current = drawnShapes[drawnShapes.length - 1]?.id ?? null;
-      const stage = stageRef.current;
-      const pos = stage?.getPointerPosition();
-      if (pos) {
-        const rect = stage?.container().getBoundingClientRect();
-        setCommentPopup({ x: (rect?.left ?? 0) + pos.x, y: (rect?.top ?? 0) + pos.y });
-        setCommentText('');
-        setTimeout(() => commentInputRef.current?.focus(), 50);
-      }
-    }
-    prevIsDrawing.current = isDrawing;
-  }, [isDrawing, selectedTool, stageRef, drawnShapes]);
 
   useEffect(() => {
     if (activeMode === 'select') { setSelectedTool('select'); return; }
@@ -208,13 +206,18 @@ const ImageReviewPage = observer(() => {
   const canCompare = versionNumbers.length >= 2;
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <MediaReviewLayout
         reviewStore={store.core}
         mediaAdapter={adapterRef.current}
         assetId={assetId}
         versionParam={versionParam}
-        onVersionChange={() => { setDrawnShapes([]); setSelectedShapeId(null); }}
+        onVersionChange={(vn) => {
+          setDrawnShapes([]);
+          setSelectedShapeId(null);
+          // switchVersion chi tai lai ghi chu, anh phai tai rieng
+          if (assetId) void store.player.fetchImageData(assetId, vn);
+        }}
         onCompare={canCompare || store.compare.isActive ? () => store.compare.toggle(assetId, store.currentVersionNumber, versionNumbers) : undefined}
         compareActive={store.compare.isActive}
         compareControls={<CompareControls store={store.compare} versionNumbers={versionNumbers} />}
@@ -252,7 +255,7 @@ const ImageReviewPage = observer(() => {
               startPoint,
               currentPoint,
               zoomPercent,
-              handlers: { handleStageMouseDown, handleStageMouseMove, handleStageWheel, handleStageDragEnd, handleZoomIn, handleZoomOut, handleDragEnd, handleTransformEnd },
+              handlers: { handleStageMouseDown, handleStagePointerUp, handleStageTouchMove, handleStageTouchEnd, handleStageMouseMove, handleStageWheel, handleStageDragEnd, handleZoomIn, handleZoomOut, handleDragEnd, handleTransformEnd },
               helpers: { getCircleProps, getRectProps },
             }}
             canComment={store.core.can(Action.COMMENT)}

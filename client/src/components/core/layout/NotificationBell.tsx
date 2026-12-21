@@ -126,7 +126,7 @@ const NotificationBell = observer(() => {
             <button
                 type="button"
                 aria-label={t('notification.bellLabel', {count: store.unreadCount})}
-                className="p-2 hover:bg-primary/10 rounded-lg transition-all text-primary active:opacity-80 scale-95"
+                className="p-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:scale-100 hover:bg-primary/10 rounded-lg transition-all text-primary active:opacity-80 scale-95"
             >
                 <Badge count={store.unreadCount} overflowCount={99} size="small">
                     <BellOutlined className="text-lg text-primary"/>

@@ -33,16 +33,17 @@ const AppHeader = observer(({routes = ROUTER_CONFIG}: AppHeaderProps) => {
 
   return (
     <>
-      <nav className="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl flex justify-between items-center px-8 h-16 shadow-xl shadow-primary-dark/10">
-        <div className="flex items-center gap-8">
-          <Link to="/" className="flex items-center hover:opacity-90 transition-opacity">
+      <nav className="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl flex justify-between items-center gap-2 px-8 h-16 phone:px-3 shadow-xl shadow-primary-dark/10">
+        <div className="flex min-w-0 items-center gap-8 phone:gap-2">
+          <Link to="/" className="flex shrink-0 items-center hover:opacity-90 transition-opacity">
             <img src={logo} alt="Lumina Pro Logo" className="h-10 w-auto object-contain" />
           </Link>
-            <BreadCrumbNav routes={routes} className="shadow-sm shadow-primary-dark/5"/>
+            <BreadCrumbNav routes={routes} className="shadow-sm shadow-primary-dark/5 phone:truncate"/>
         </div>
 
-        <div className="flex items-center gap-4">
-          <LanguageSwitcher />
+        <div className="flex shrink-0 items-center gap-4 phone:gap-1">
+          {/* dien thoai chon ngon ngu trong muc Toi; admin khong co bottom nav nen giu o day */}
+          <div className={adminSide ? undefined : 'phone:hidden'}><LanguageSwitcher /></div>
           <NotificationBell />
 
           {/* User Avatar */}

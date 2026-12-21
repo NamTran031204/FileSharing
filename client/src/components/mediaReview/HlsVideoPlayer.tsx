@@ -105,7 +105,11 @@ const HlsVideoPlayer = forwardRef<HlsVideoPlayerHandle, Props>(
       getVolume: () => videoRef.current?.volume ?? 1,
       setMuted: (m: boolean) => { if (videoRef.current) videoRef.current.muted = m; },
       setPlaybackRate: (r: number) => { if (videoRef.current) videoRef.current.playbackRate = r; },
-      requestFullscreen: () => { void videoRef.current?.requestFullscreen?.().catch(() => {}); },
+      requestFullscreen: () => {
+        const v = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+        if (v?.requestFullscreen) void v.requestFullscreen().catch(() => {});
+        else v?.webkitEnterFullscreen?.();
+      },
 
       getLevels: () => (hlsRef.current?.levels ?? []).map((l, index) => ({
         index, height: l.height ?? 0, bitrate: l.bitrate ?? 0,
@@ -175,6 +179,11 @@ const HlsVideoPlayer = forwardRef<HlsVideoPlayerHandle, Props>(
             console.error('[HLS] Fatal error:', data.type, data.details);
           }
         });
+      } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+        // Safari iOS khong co MSE: phat HLS san co, cookie di kem nho crossOrigin
+        videoEl.crossOrigin = 'use-credentials';
+        videoEl.addEventListener('loadedmetadata', () => setIsReady(true), { once: true });
+        videoEl.src = manifestUrl;
       }
 
       return () => {

@@ -10,6 +10,8 @@ import i18n from '../../../i18n';
 export type ReviewSidebarTab = 'comments' | 'info' | 'activity';
 
 export interface ReviewSidebarProps {
+  /** true = nam duoi media, rong het man */
+  bottom?: boolean;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   activeTab: ReviewSidebarTab;
@@ -69,6 +71,7 @@ const getTabs = (): { id: ReviewSidebarTab; label: string }[] =>
   (['comments', 'info', 'activity'] as const).map((id) => ({ id, label: i18n.t(`review:sidebarTab.${id}`) }));
 
 export function ReviewSidebar({
+  bottom,
   collapsed,
   onToggleCollapsed,
   activeTab,
@@ -121,20 +124,32 @@ export function ReviewSidebar({
 }: ReviewSidebarProps) {
   return (
     <aside
-      className={`relative flex h-full shrink-0 flex-col overflow-hidden border-l border-[var(--color-border)] bg-[var(--color-card)] transition-[width] duration-300 ${
-        collapsed ? 'w-12' : 'w-80'
+      className={`relative flex shrink-0 flex-col overflow-hidden border-[var(--color-border)] bg-[var(--color-card)] pb-[env(safe-area-inset-bottom)] ${
+        bottom
+          ? `w-full border-t ${collapsed ? 'h-11' : 'h-[45%]'}`
+          : `h-full border-l transition-[width] duration-300 ${collapsed ? 'w-12' : 'w-80 phone:w-64'}`
       }`}
     >
-      <button
+      {bottom && (
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label={collapsed ? i18n.t('review:reviewSidebar.showSidebar') : i18n.t('review:reviewSidebar.hideSidebar')}
+          className={`flex shrink-0 items-center justify-center ${collapsed ? 'h-11' : 'h-5'}`}
+        >
+          <span className="h-1 w-10 rounded-full bg-[var(--color-border)]" />
+        </button>
+      )}
+      {!bottom && <button
         onClick={onToggleCollapsed}
         title={collapsed ? i18n.t('review:reviewSidebar.showSidebar') : i18n.t('review:reviewSidebar.hideSidebar')}
         className="absolute top-1/2 z-30 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-foreground)] shadow-md"
         style={{ left: -12 }}
       >
         {collapsed ? <IconChevronLeft /> : <IconChevronRight />}
-      </button>
+      </button>}
 
-      {collapsed ? (
+      {collapsed ? bottom ? null : (
         <div className="flex flex-1 items-center justify-center text-[var(--color-muted-foreground)]">
           <span className="rotate-90 whitespace-nowrap text-[10px] font-black uppercase tracking-widest">{i18n.t('review:reviewSidebar.sidebar')}</span>
         </div>

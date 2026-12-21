@@ -108,8 +108,8 @@ export function VideoBottomCapsuleControls({
   const qualityLabel = currentLevel === -1 ? 'Auto' : `${levels[currentLevel]?.height ?? '—'}p`;
 
   return (
-    <div className="pointer-events-none absolute inset-x-6 bottom-4 z-30 flex flex-col gap-2">
-      <div className="pointer-events-auto">
+    <div className="pointer-events-none absolute inset-x-6 bottom-4 phone:inset-x-2 phone:bottom-1 z-30 flex flex-col gap-2">
+      <div className="pointer-events-auto phone:px-5">
         <VideoAnnotationTimeline
           durationMs={durationMs}
           currentMs={currentMs}
@@ -122,27 +122,27 @@ export function VideoBottomCapsuleControls({
         />
       </div>
 
-      <div className="pointer-events-auto mx-auto flex items-center gap-1.5 rounded-full border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)]/95 px-3 py-1.5 text-white shadow-2xl">
-        <button onClick={handlePlayPause} title={isPaused ? i18n.t('review:videoBottomCapsuleControls.play') : i18n.t('review:videoBottomCapsuleControls.pause')} className="flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/10">
+      <div className="pointer-events-auto mx-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 phone:gap-0.5 phone:rounded-2xl rounded-full border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)]/95 px-3 py-1.5 text-white shadow-2xl">
+        <button onClick={handlePlayPause} title={isPaused ? i18n.t('review:videoBottomCapsuleControls.play') : i18n.t('review:videoBottomCapsuleControls.pause')} className="flex h-8 w-8 pointer-coarse:size-11 items-center justify-center rounded-full text-white/85 hover:bg-white/10">
           {isPaused ? <IconPlay /> : <IconPause />}
         </button>
-        <button onClick={handlePrevMarker} title={i18n.t('review:videoBottomCapsuleControls.previousMarker')} className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
+        <button onClick={handlePrevMarker} title={i18n.t('review:videoBottomCapsuleControls.previousMarker')} className="flex h-7 w-7 pointer-coarse:size-11 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
           <IconSkipPrev />
         </button>
         <span className="w-24 select-none text-center text-[11px] font-mono text-white/75">
           {formatMs(currentMs)} / {formatMs(durationMs)}
         </span>
-        <button onClick={handleNextMarker} title={i18n.t('review:videoBottomCapsuleControls.nextMarker')} className="flex h-7 w-7 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
+        <button onClick={handleNextMarker} title={i18n.t('review:videoBottomCapsuleControls.nextMarker')} className="flex h-7 w-7 pointer-coarse:size-11 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
           <IconSkipNext />
         </button>
 
         <div className="mx-1 h-5 w-px bg-white/15" />
 
-        <div className="group/vol relative flex h-8 w-8 items-center justify-center">
-          <button onClick={handleToggleMute} title={muted ? i18n.t('review:videoBottomCapsuleControls.unmute') : i18n.t('review:videoBottomCapsuleControls.mute')} className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
+        <div tabIndex={-1} className="group/vol relative flex h-8 w-8 items-center justify-center">
+          <button onClick={handleToggleMute} title={muted ? i18n.t('review:videoBottomCapsuleControls.unmute') : i18n.t('review:videoBottomCapsuleControls.mute')} className="flex h-8 w-8 pointer-coarse:size-11 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
             {muted || volume === 0 ? <IconVolumeMute /> : <IconVolume />}
           </button>
-          <div className="absolute bottom-full left-1/2 z-30 mb-2 hidden -translate-x-1/2 flex-col items-center rounded-lg border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)] p-2 shadow-2xl group-hover/vol:flex">
+          <div className="absolute bottom-full left-1/2 z-30 mb-2 hidden -translate-x-1/2 flex-col items-center rounded-lg border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)] p-2 shadow-2xl group-hover/vol:flex pointer-coarse:group-focus-within/vol:flex">
             <input
               type="range" min={0} max={1} step={0.05}
               value={muted ? 0 : volume}
@@ -156,18 +156,18 @@ export function VideoBottomCapsuleControls({
         <button
           onClick={() => uiUtils.showInfor(i18n.t('review:videoBottomCapsuleControls.phuDeCcChuaCo'))}
           title={i18n.t('review:videoBottomCapsuleControls.captions')}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-white/60 transition-all hover:bg-white/10 hover:text-white"
+          className="flex h-8 w-8 pointer-coarse:size-11 items-center justify-center rounded-full text-white/60 transition-all hover:bg-white/10 hover:text-white"
         >
           <IconCC />
         </button>
 
         <div className="mx-1 h-5 w-px bg-white/15" />
 
-        <div className="group/quality relative">
-          <button className="rounded-full px-2 py-1 text-[10px] font-bold text-white/70 hover:bg-white/10 hover:text-white">
+        <div tabIndex={-1} className="group/quality relative">
+          <button className="rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11 px-2 py-1 text-[10px] font-bold text-white/70 hover:bg-white/10 hover:text-white">
             {qualityLabel}
           </button>
-          <div className="absolute bottom-full left-1/2 z-30 mb-2 hidden w-24 -translate-x-1/2 flex-col rounded-lg border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)] py-1 shadow-2xl group-hover/quality:flex">
+          <div className="absolute bottom-full left-1/2 z-30 mb-2 hidden w-24 -translate-x-1/2 flex-col rounded-lg border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)] py-1 shadow-2xl group-hover/quality:flex pointer-coarse:group-focus-within/quality:flex">
             <button
               onClick={() => handleSelectQuality(-1)}
               className={`px-3 py-1 text-left text-[10px] font-bold hover:bg-white/10 ${currentLevel === -1 ? 'text-[var(--color-accent)]' : 'text-white/70'}`}
@@ -186,11 +186,11 @@ export function VideoBottomCapsuleControls({
           </div>
         </div>
 
-        <div className="group/speed relative">
-          <button className="rounded-full px-2 py-1 text-[10px] font-bold text-white/70 hover:bg-white/10 hover:text-white">
+        <div tabIndex={-1} className="group/speed relative">
+          <button className="rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11 px-2 py-1 text-[10px] font-bold text-white/70 hover:bg-white/10 hover:text-white">
             {speed}x
           </button>
-          <div className="absolute bottom-full left-1/2 z-30 mb-2 hidden w-16 -translate-x-1/2 flex-col rounded-lg border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)] py-1 shadow-2xl group-hover/speed:flex">
+          <div className="absolute bottom-full left-1/2 z-30 mb-2 hidden w-16 -translate-x-1/2 flex-col rounded-lg border border-[var(--color-canvas-border)] bg-[var(--color-canvas-elevated)] py-1 shadow-2xl group-hover/speed:flex pointer-coarse:group-focus-within/speed:flex">
             {SPEED_OPTIONS.map(r => (
               <button
                 key={r}
@@ -205,7 +205,7 @@ export function VideoBottomCapsuleControls({
 
         <div className="mx-1 h-5 w-px bg-white/15" />
 
-        <button onClick={() => playerRef.current?.requestFullscreen()} title={i18n.t('review:videoBottomCapsuleControls.fullscreen')} className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
+        <button onClick={() => playerRef.current?.requestFullscreen()} title={i18n.t('review:videoBottomCapsuleControls.fullscreen')} className="flex h-8 w-8 pointer-coarse:size-11 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white">
           <IconFullscreen />
         </button>
 
@@ -214,7 +214,7 @@ export function VideoBottomCapsuleControls({
         <button
           onClick={onToggleAnnotations}
           title={showAnnotations ? i18n.t('review:videoBottomCapsuleControls.hideAnnotations') : i18n.t('review:videoBottomCapsuleControls.showAnnotations')}
-          className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 ${showAnnotations ? 'text-[var(--color-accent)]' : 'text-white/40'}`}
+          className={`flex h-8 w-8 pointer-coarse:size-11 items-center justify-center rounded-full hover:bg-white/10 ${showAnnotations ? 'text-[var(--color-accent)]' : 'text-white/40'}`}
         >
           {showAnnotations ? <IconEye /> : <IconEyeOff />}
         </button>

@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.filesharing.entities.dtos.auditlog.AuditLogCreateDTO;
 import org.example.filesharing.entities.dtos.folder.FolderDownloadCheckDTO;
 import org.example.filesharing.entities.dtos.folder.FolderDownloadRequestDTO;
+import org.example.filesharing.entities.dtos.folder.SelectionDownloadRequestDTO;
 import org.example.filesharing.repositories.FolderRepo;
 import org.example.filesharing.repositories.ProjectRepo;
 import org.example.filesharing.services.AccessService;
@@ -37,11 +38,13 @@ import org.springframework.stereotype.Service;
 import java.io.OutputStream;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -50,6 +53,7 @@ public class FolderDownloadServiceImpl implements FolderDownloadService {
 
     private static final String ROOT_FOLDER = "FOLDER";
     private static final String ROOT_PROJECT = "PROJECT";
+    private static final int MAX_SELECTION = 100;
 
     private final AccessService accessService;
     private final AuditService auditService;
@@ -68,7 +72,15 @@ public class FolderDownloadServiceImpl implements FolderDownloadService {
 
     @Override
     public FolderDownloadCheckDTO check(FolderDownloadRequestDTO request) {
-        Loaded l = load(request == null ? null : request.getProjectId(), request == null ? null : request.getFolderId());
+        return toCheck(load(request == null ? null : request.getProjectId(), request == null ? null : request.getFolderId()));
+    }
+
+    @Override
+    public FolderDownloadCheckDTO checkSelection(SelectionDownloadRequestDTO request) {
+        return toCheck(loadSelection(request));
+    }
+
+    private FolderDownloadCheckDTO toCheck(Loaded l) {
         return FolderDownloadCheckDTO.builder()
                 .rootName(l.plan().rootName())
                 .fileCount(l.plan().fileCount())
@@ -83,7 +95,15 @@ public class FolderDownloadServiceImpl implements FolderDownloadService {
 
     @Override
     public Prepared prepare(String projectId, String folderId) {
-        Loaded l = load(projectId, folderId);
+        return reserve(load(projectId, folderId));
+    }
+
+    @Override
+    public Prepared prepareSelection(SelectionDownloadRequestDTO request) {
+        return reserve(loadSelection(request));
+    }
+
+    private Prepared reserve(Loaded l) {
         int max = settings.intValue(SettingKey.DOWNLOAD_FOLDER_MAX_CONCURRENT);
         if (active.incrementAndGet() > max) {
             active.decrementAndGet();
@@ -160,17 +180,74 @@ public class FolderDownloadServiceImpl implements FolderDownloadService {
         FolderZipPlan plan = FolderZipPlan.build(project, rootChain, rootName, folders, assets, latest, userId,
                 Instant.now());
 
-        String rootType = root != null ? ROOT_FOLDER : ROOT_PROJECT;
-        String rootId = fid != null ? fid : pid;
+        return capped(new Loaded(plan, root != null ? ROOT_FOLDER : ROOT_PROJECT, fid != null ? fid : pid, userId));
+    }
+
+    // muc khong ton tai/khac project/trong thung rac bi loai truoc khi hoi quyen, loi khong kem ten muc
+    private Loaded loadSelection(SelectionDownloadRequestDTO request) {
+        if (request == null || StringUtils.isNullOrBlank(request.getProjectId())) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "projectId is required");
+        }
+        String pid = request.getProjectId().trim();
+        List<String> assetIds = distinctIds(request.getAssetIds());
+        List<String> folderIds = distinctIds(request.getFolderIds());
+        int count = assetIds.size() + folderIds.size();
+        if (count < 1 || count > MAX_SELECTION) {
+            throw new UserBusinessException(ErrorCode.BAD_REQUEST, "selection must contain 1 to 100 items");
+        }
+
+        for (String fid : folderIds) {
+            folderRepo.findById(fid)
+                    .filter(f -> !Boolean.FALSE.equals(f.getIsActive()) && !Boolean.TRUE.equals(f.getIsTrash())
+                            && pid.equals(f.getProjectId()))
+                    .orElseThrow(() -> new FileBusinessException(ErrorCode.FOLDER_NOT_FOUND));
+        }
+        List<AssetEntity> selected = List.of();
+        if (!assetIds.isEmpty()) {
+            Query query = Query.query(Criteria.where("assetId").in(assetIds));
+            query.fields().include("assetId", "assetName", "projectId", "folderId", "isActive", "isTrash");
+            selected = mongoTemplate.find(query, AssetEntity.class).stream()
+                    .filter(a -> pid.equals(a.getProjectId()) && !Boolean.FALSE.equals(a.getIsActive())
+                            && !Boolean.TRUE.equals(a.getIsTrash()))
+                    .toList();
+            if (selected.size() != assetIds.size()) {
+                throw new FileBusinessException(ErrorCode.FILE_NOT_FOUND);
+            }
+        }
+        folderIds.forEach(id -> accessService.require(ResourceRef.folder(id), Action.DOWNLOAD));
+        assetIds.forEach(id -> accessService.require(ResourceRef.asset(id), Action.DOWNLOAD));
+
+        ProjectEntity project = projectRepo.findById(pid)
+                .orElseThrow(() -> new FileBusinessException(ErrorCode.PROJECT_NOT_FOUND));
+        List<FolderEntity> folders = folderRepo.findByProjectId(pid);
+        Set<String> subtree = new LinkedHashSet<>();
+        folderIds.forEach(id -> subtree.addAll(FolderZipPlan.subtreeFolderIds(id, folders)));
+        List<AssetEntity> inFolders = subtree.isEmpty() ? List.of() : findAssets(pid, subtree, false);
+        Map<String, MetadataEntity> latest = findLatestVersions(
+                Stream.concat(selected.stream(), inFolders.stream()).toList());
+
+        String userId = auditService.getCurrentUserId();
+        FolderZipPlan plan = FolderZipPlan.buildSelection(project, project.getProjectName(),
+                folderIds.stream().map(accessService::chain).toList(), selected, folders, inFolders, latest,
+                userId, Instant.now());
+        return capped(new Loaded(plan, ROOT_PROJECT, pid, userId));
+    }
+
+    private static List<String> distinctIds(List<String> ids) {
+        return ids == null ? List.of() : ids.stream().filter(StringUtils::isNotNullOrBlank).map(String::trim).distinct().toList();
+    }
+
+    private Loaded capped(Loaded l) {
+        FolderZipPlan plan = l.plan();
         int maxFiles = settings.intValue(SettingKey.DOWNLOAD_FOLDER_MAX_FILES);
         long maxBytes = settings.dataSize(SettingKey.DOWNLOAD_FOLDER_MAX_BYTES).toBytes();
         if (plan.fileCount() > maxFiles || plan.totalBytes() > maxBytes) {
             log.info("[folder-zip] outcome=REJECTED_TOO_LARGE user={} root={}:{} fileCount={} totalBytes={} "
-                    + "maxFiles={} maxBytes={}", userId, rootType, rootId, plan.fileCount(), plan.totalBytes(),
+                    + "maxFiles={} maxBytes={}", l.userId(), l.rootType(), l.rootId(), plan.fileCount(), plan.totalBytes(),
                     maxFiles, maxBytes);
             throw new FileBusinessException(ErrorCode.FOLDER_DOWNLOAD_TOO_LARGE);
         }
-        return new Loaded(plan, rootType, rootId, userId);
+        return l;
     }
 
     // asset hoat dong, khong trash trong cay con; o goc project lay them asset khong thuoc folder nao

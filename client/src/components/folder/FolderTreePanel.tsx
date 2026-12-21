@@ -197,7 +197,7 @@ const FolderTreePanel = ({
   }
 
   return (
-    <div className="flex w-[280px] flex-shrink-0 flex-col bg-card border-r border-border overflow-y-auto p-4">
+    <div className="flex w-[280px] flex-shrink-0 flex-col bg-card border-r border-border overflow-y-auto p-4 [.ant-drawer-body_&]:w-full [.ant-drawer-body_&]:border-none">
       {newActions.length > 0 && (
       <ActionDropdown
         actions={newActions}

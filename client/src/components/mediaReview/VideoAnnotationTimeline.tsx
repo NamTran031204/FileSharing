@@ -53,10 +53,10 @@ const VideoAnnotationTimeline = ({
   // Cần bổ sung: DTO {startMs, endMs} gắn với assetId + versionNumber (tham khảo pattern
   // server/filesharing-core/.../annotation/AnnotationTimeCode.java) + endpoint mới
   // (vd. PUT /api/versions/{assetId}/{versionNumber}/trim-mark).
-  const startDrag = (handle: 'in' | 'out') => (e: React.MouseEvent) => {
+  const startDrag = (handle: 'in' | 'out') => (e: React.PointerEvent) => {
     e.stopPropagation();
     dragHandleRef.current = handle;
-    const handleMove = (ev: MouseEvent) => {
+    const handleMove = (ev: PointerEvent) => {
       if (!dragHandleRef.current || !loopRegion) return;
       const ms = pctToMs(ev.clientX);
       if (dragHandleRef.current === 'in') {
@@ -67,11 +67,13 @@ const VideoAnnotationTimeline = ({
     };
     const handleUp = () => {
       dragHandleRef.current = null;
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
     };
-    window.addEventListener('mousemove', handleMove);
-    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
   };
 
   return (
@@ -119,8 +121,8 @@ const VideoAnnotationTimeline = ({
       {loopRegion && (
         <>
           <div
-            onMouseDown={startDrag('in')}
-            className="absolute top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize"
+            onPointerDown={startDrag('in')}
+            className="absolute top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none pointer-coarse:p-3"
             style={{ left: `${(loopRegion.inMs / safeDuration) * 100}%` }}
             title={`IN ${formatMs(loopRegion.inMs)}`}
           >
@@ -130,8 +132,8 @@ const VideoAnnotationTimeline = ({
             </span>
           </div>
           <div
-            onMouseDown={startDrag('out')}
-            className="absolute top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize"
+            onPointerDown={startDrag('out')}
+            className="absolute top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none pointer-coarse:p-3"
             style={{ left: `${(loopRegion.outMs / safeDuration) * 100}%` }}
             title={`OUT ${formatMs(loopRegion.outMs)}`}
           >

@@ -15,6 +15,7 @@ public class AnnotationCreateDTO {
     private AnnotationBody commentBody;
     private MediaType mediaType;
     private List<ShapeInfo> region;
+    private String coordSpace;
     private AnnotationTimeCode timeCode;
     private Integer frameNumber;
     private String parentCommentId;

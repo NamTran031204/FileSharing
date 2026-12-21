@@ -17,6 +17,7 @@ import com.file.service.filesharing.core.entity.models.FolderEntity;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.filesharing.entities.dtos.folder.FolderDownloadCheckDTO;
 import org.example.filesharing.entities.dtos.folder.FolderDownloadRequestDTO;
+import org.example.filesharing.entities.dtos.folder.SelectionDownloadRequestDTO;
 import org.example.filesharing.services.FolderDownloadService;
 import org.example.filesharing.services.FolderService;
 import org.springframework.http.ContentDisposition;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @RestController
 @RequestMapping("api/folder")
@@ -97,7 +99,25 @@ public class FolderController {
     public void downloadFolderZip(@RequestParam("projectId") String projectId,
                                   @RequestParam(value = "folderId", required = false) String folderId,
                                   HttpServletResponse response) throws IOException {
-        try (FolderDownloadService.Prepared prepared = folderDownloadService.prepare(projectId, folderId)) {
+        writeZip(folderDownloadService.prepare(projectId, folderId), response);
+    }
+
+    @PostMapping("/download-zip/check-selection")
+    public CommonResponse<FolderDownloadCheckDTO> checkSelectionDownload(@RequestBody SelectionDownloadRequestDTO request) {
+        return CommonResponse.success(folderDownloadService.checkSelection(request));
+    }
+
+    @GetMapping("/download-zip/selection")
+    public void downloadSelectionZip(@RequestParam("projectId") String projectId,
+                                     @RequestParam(value = "assetIds", required = false) List<String> assetIds,
+                                     @RequestParam(value = "folderIds", required = false) List<String> folderIds,
+                                     HttpServletResponse response) throws IOException {
+        writeZip(folderDownloadService.prepareSelection(
+                new SelectionDownloadRequestDTO(projectId, assetIds, folderIds)), response);
+    }
+
+    private void writeZip(FolderDownloadService.Prepared reserved, HttpServletResponse response) throws IOException {
+        try (FolderDownloadService.Prepared prepared = reserved) {
             response.setContentType("application/zip");
             response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                     .filename(prepared.plan().rootName() + ".zip", StandardCharsets.UTF_8)

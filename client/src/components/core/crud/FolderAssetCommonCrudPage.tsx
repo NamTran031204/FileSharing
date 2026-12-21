@@ -72,7 +72,7 @@ const FolderAssetCommonCrudPage = <TFolder, TAsset>({
           )}
 
           <div className="flex flex-1 overflow-hidden">
-            <div className={`flex-1 overflow-y-auto px-8 py-6 ${contentClassName ?? ''}`}>
+            <div className={`flex-1 overflow-y-auto px-8 py-6 max-lg:px-4 phone:px-3 phone:py-3 ${contentClassName ?? ''}`}>
               {pageTitle && (
                 <h1 className="mb-6 text-2xl font-bold text-foreground">{pageTitle}</h1>
               )}
