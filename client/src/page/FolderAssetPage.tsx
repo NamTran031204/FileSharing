@@ -116,8 +116,6 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     const { folderStore, sessionStore, uploadManagerStore } = useStore();
 
     const currentFolderId = searchParams.get('folderId') ?? undefined;
-    const projectName = sessionStore.currentProjectName || projectId || i18n.t('layout:folderAssetPage.project');
-
     const [treeCollapsed, setTreeCollapsed] = useState(false);
     const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
@@ -133,6 +131,15 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     // project co myAccess; khach chi co grant folder nhan ban rut gon (khong co ownerId/collaborators)
     const [project, setProject] = useState<ProjectDetailDTO | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
+
+    // ten that tu API; store chi la tam (rong sau khi tai lai trang), khong bao gio hien id
+    const loadedName = project?.projectId === projectId ? project?.projectName : undefined;
+    const storedName = sessionStore.currentProject?.projectId === projectId ? sessionStore.currentProjectName : '';
+    const projectName = loadedName || storedName || i18n.t('layout:folderAssetPage.project');
+
+    useEffect(() => {
+        if (loadedName) sessionStore.setCurrentProject({ projectId, projectName: loadedName });
+    }, [projectId, loadedName, sessionStore]);
 
     useEffect(() => {
         if (!projectId) return;
@@ -205,7 +212,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
 
     useEffect(() => {
         if (!projectId) return;
-        sessionStore.setCurrentProject({ projectId, projectName: sessionStore.currentProjectName || projectId });
+        if (sessionStore.currentProject?.projectId !== projectId) sessionStore.setCurrentProject({ projectId });
         sessionStore.setCurrentFolder(
             currentFolderId
                 ? ({ folderId: currentFolderId } as FolderEntity)

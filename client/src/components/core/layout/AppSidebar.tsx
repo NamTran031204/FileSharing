@@ -35,6 +35,8 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
   // isExpanded: dang hien day du label (mo rong that su, hoac dang thu gon nhung hover)
   const isExpanded = !collapsed || isHovering;
   const isOverlay = collapsed && isHovering;
+  // label luon render voi be rong co dinh (hang khong doi chieu cao khi sidebar co/gian), chi fade
+  const labelClass = `w-44 shrink-0 text-left transition-opacity duration-200 ${isExpanded ? 'opacity-100' : 'opacity-0'}`;
 
   const {userLoaded, appSession} = sessionStore;
   const adminSide = appSession.user?.adminSide === true;
@@ -123,21 +125,24 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
       <>
           {/* Div giu cho trong flex layout: width co dinh theo trang thai nghi, KHONG doi khi hover */}
           <div
-              className={`hidden md:block relative h-full transition-all duration-200 ${collapsed ? 'w-[72px]' : 'w-64'}`}
+              className={`hidden md:block relative h-full transition-[width] duration-200 ${collapsed ? 'w-[72px]' : 'w-64'}`}
               onMouseEnter={() => collapsed && setIsHovering(true)}
               onMouseLeave={() => collapsed && setIsHovering(false)}
           >
               <aside
                   className={`
-                    flex flex-col absolute inset-y-0 left-0 py-6 gap-4 bg-background border-none
-                    transition-all duration-200
-                    ${isExpanded ? 'w-64 px-4' : 'w-[72px] px-2'}
-                    ${isOverlay ? 'z-30 canvas-shadow' : 'z-0'}
+                    flex flex-col absolute inset-y-0 left-0 px-3 py-6 gap-4 bg-background border-none overflow-hidden
+                    transition-[width,box-shadow] duration-200
+                    ${isExpanded ? 'w-64' : 'w-[72px]'}
+                    ${collapsed ? 'z-30' : 'z-0'}
+                    ${isOverlay ? 'canvas-shadow' : ''}
                   `}
               >
                   {/* Branding */}
-                  <div className={`flex flex-col gap-1 mb-4 ${isExpanded ? 'px-2' : 'items-center'}`}>
-                      <span className="text-lg font-black text-primary-dark">{isExpanded ? 'ASSET' : 'A'}</span>
+                  <div className="flex flex-col gap-1 mb-4 pl-[17px]">
+                      <span className="text-lg font-black text-primary-dark">
+                          A<span className={`transition-opacity duration-200 ${isExpanded ? 'opacity-100' : 'opacity-0'}`}>SSET</span>
+                      </span>
                   </div>
 
                   {/* Navigation */}
@@ -155,18 +160,17 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
                                   onClick={() => handleItemClick(item.key)}
                                   title={isExpanded ? undefined : item.label}
                                   className={`
-                    flex items-center gap-3 py-3 rounded-lg
+                    flex items-center py-3 rounded-lg overflow-hidden
                     font-inter text-sm tracking-wide uppercase font-semibold
-                    transition-all duration-200
-                    ${isExpanded ? 'px-4 translate-x-1 text-left' : 'px-0 justify-center'}
+                    transition-colors duration-200
                     ${isActive
                                       ? 'text-primary-dark font-bold border-r-4 border-primary bg-accent/20'
                                       : 'text-muted-foreground hover:text-primary-dark hover:bg-accent/10'
                                   }
                   `}
                               >
-                                  <span className="text-xl">{item.icon}</span>
-                                  {isExpanded && item.label}
+                                  <span className="flex w-12 shrink-0 justify-center text-xl">{item.icon}</span>
+                                  <span className={labelClass}>{item.label}</span>
                               </button>
                           );
                       })}
@@ -175,27 +179,26 @@ const AppSidebar = observer(({ collapsed = false }: AppSidebarProps) => {
                   {/* Bottom Actions */}
                   <div className="mt-auto">
                       {/* New Project Button */}
-                      {!adminSide && <div className={isExpanded ? undefined : 'flex justify-center'}>
-                          <Button
-                              type="primary"
-                              icon={<PlusOutlined />}
-                              onClick={handleOpenCreateProject}
-                              title={isExpanded ? undefined : i18n.t('core:appSidebar.newProject')}
-                              className="w-full"
-                          >
-                              {isExpanded ? i18n.t('core:appSidebar.newProject') : null}
-                          </Button>
-                      </div>}
+                      {!adminSide && <Button
+                          type="primary"
+                          onClick={handleOpenCreateProject}
+                          title={isExpanded ? undefined : i18n.t('core:appSidebar.newProject')}
+                          className="w-full justify-start! gap-0! px-0! overflow-hidden"
+                      >
+                          {/* 46px + border 1px cua Button: tam icon trung voi icon menu */}
+                          <span className="flex w-[46px] shrink-0 justify-center"><PlusOutlined /></span>
+                          <span className={labelClass}>{i18n.t('core:appSidebar.newProject')}</span>
+                      </Button>}
 
                       {/* Logout */}
                       <div className="mt-4 pt-4 border-t border-border/30">
                           <button
                               onClick={handleLogout}
                               title={isExpanded ? undefined : i18n.t('core:appSidebar.logout')}
-                              className={`flex items-center gap-3 py-2 text-muted-foreground hover:text-destructive transition-colors w-full ${isExpanded ? 'px-2' : 'justify-center'}`}
+                              className="flex items-center py-2 text-muted-foreground hover:text-destructive transition-colors w-full overflow-hidden"
                           >
-                              <LogoutOutlined />
-                              {isExpanded && <span className="text-xs font-bold uppercase tracking-wider">{i18n.t('core:appSidebar.logout')}</span>}
+                              <span className="flex w-12 shrink-0 justify-center"><LogoutOutlined /></span>
+                              <span className={`${labelClass} text-xs font-bold uppercase tracking-wider`}>{i18n.t('core:appSidebar.logout')}</span>
                           </button>
                       </div>
                   </div>
