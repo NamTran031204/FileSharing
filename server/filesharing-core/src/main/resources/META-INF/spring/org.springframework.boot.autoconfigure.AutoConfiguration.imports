@@ -4,3 +4,4 @@ com.file.service.filesharing.core.job.relay.JobResultRelayAutoConfiguration
 com.file.service.filesharing.core.setting.SettingAutoConfiguration
 com.file.service.filesharing.core.mail.MailAutoConfiguration
 com.file.service.filesharing.core.node.NodeHeartbeatAutoConfiguration
+com.file.service.filesharing.core.logging.LoggingAutoConfiguration

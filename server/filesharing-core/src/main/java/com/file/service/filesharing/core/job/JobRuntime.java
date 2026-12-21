@@ -5,6 +5,10 @@ import com.file.service.filesharing.core.entity.models.processing.JobErrorEntry;
 import com.file.service.filesharing.core.enums.ProcessingJobType;
 import com.file.service.filesharing.core.job.exception.PermanentJobException;
 import com.file.service.filesharing.core.job.exception.TransientJobException;
+import com.file.service.filesharing.core.entity.models.processing.JobResourceUsage;
+import com.file.service.filesharing.core.logging.KpiRecord;
+import com.file.service.filesharing.core.logging.LogContext;
+import org.slf4j.MDC;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 
@@ -15,6 +19,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.function.Consumer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,6 +33,8 @@ public class JobRuntime {
     private final JobStorage storage;
     private final JobRuntimeProperties props;
     private final WorkerIdentity identity;
+    // nhan ban ghi KPI cua moi attempt; no-op khi tat KPI
+    private final Consumer<KpiRecord> kpiSink;
     private final Map<ProcessingJobType, JobExecutor> executors = new EnumMap<>(ProcessingJobType.class);
 
     private static class LeaseLostException extends Exception {
@@ -34,6 +42,13 @@ public class JobRuntime {
 
     public JobRuntime(JobStore store, JobStorage storage, JobRuntimeProperties props,
                       WorkerIdentity identity, List<JobExecutor> all) {
+        this(store, storage, props, identity, all, r -> {
+        });
+    }
+
+    public JobRuntime(JobStore store, JobStorage storage, JobRuntimeProperties props,
+                      WorkerIdentity identity, List<JobExecutor> all, Consumer<KpiRecord> kpiSink) {
+        this.kpiSink = kpiSink;
         this.store = store;
         this.storage = storage;
         this.props = props;
@@ -59,6 +74,13 @@ public class JobRuntime {
                 props.getLeaseDuration().toMillis()).start();
         AttemptScope scope = null;
         AttemptMetrics metrics = new AttemptMetrics();
+        Instant startedAt = Instant.now();
+        // outcome gan o tung nhanh; giu error neu Error/Throwable thoat ra truoc khi nhanh nao kip gan
+        String outcome = "error";
+        MDC.put(LogContext.MDC_JOB_ID, jobId);
+        MDC.put(LogContext.MDC_ATTEMPT_ID, attemptId);
+        MDC.put(LogContext.MDC_JOB_TYPE, String.valueOf(job.getJobType()));
+        MDC.put(LogContext.MDC_WORKER_ID, identity.workerId());
         log.info("bat dau job={} attempt={} worker={} type={}", jobId, attemptId, identity.workerId(), job.getJobType());
         try {
             Files.createDirectories(ws);
@@ -91,26 +113,80 @@ public class JobRuntime {
                 if (scope != null) storage.removeLosingAttempts(scope, attemptId);
                 log.info("hoan tat job={} attempt={}", jobId, attemptId);
                 log.info(metrics.logLine(job, "success"));
+                outcome = "success";
             } else {
                 throw new LeaseLostException();
             }
         } catch (LeaseLostException e) {
             log.warn("fencing reject: job={} attempt={} mat lease, bo ket qua", jobId, attemptId);
             cleanupScope(scope, attemptId);
+            outcome = "fencing_reject";
         } catch (PermanentJobException e) {
-            if (hb.isLost()) lostLease(job, scope); else fail(job, JobErrorEntry.Kind.PERMANENT, e.getMessage(), e.getDetail(), true, scope, metrics, snap);
+            if (hb.isLost()) {
+                lostLease(job, scope);
+                outcome = "fencing_reject";
+            } else {
+                outcome = fail(job, JobErrorEntry.Kind.PERMANENT, e.getMessage(), e.getDetail(), true, scope, metrics, snap);
+            }
         } catch (TransientJobException e) {
-            if (hb.isLost()) lostLease(job, scope); else fail(job, JobErrorEntry.Kind.TRANSIENT, e.getMessage(), e.getDetail(), false, scope, metrics, snap);
+            if (hb.isLost()) {
+                lostLease(job, scope);
+                outcome = "fencing_reject";
+            } else {
+                outcome = fail(job, JobErrorEntry.Kind.TRANSIENT, e.getMessage(), e.getDetail(), false, scope, metrics, snap);
+            }
         } catch (Exception e) {
             if (hb.isLost()) {
                 lostLease(job, scope);
+                outcome = "fencing_reject";
             } else {
                 log.error("job={} attempt={} loi khong du kien", jobId, attemptId, e);
-                fail(job, JobErrorEntry.Kind.TRANSIENT, String.valueOf(e.getMessage()), null, false, scope, metrics, snap);
+                outcome = fail(job, JobErrorEntry.Kind.TRANSIENT, String.valueOf(e.getMessage()), null, false, scope, metrics, snap);
             }
         } finally {
             hb.stop();
             deleteRecursively(ws);
+            // diem phat KPI duy nhat cua attempt
+            emitKpi(job, metrics, startedAt, outcome);
+            MDC.remove(LogContext.MDC_JOB_ID);
+            MDC.remove(LogContext.MDC_ATTEMPT_ID);
+            MDC.remove(LogContext.MDC_JOB_TYPE);
+            MDC.remove(LogContext.MDC_WORKER_ID);
+        }
+    }
+
+    private void emitKpi(ProcessingJobEntity job, AttemptMetrics metrics, Instant startedAt, String outcome) {
+        try {
+            Instant end = Instant.now();
+            if (!end.isAfter(startedAt)) end = startedAt.plusMillis(1);
+            JobResourceUsage u = metrics.toUsage(job.getAttemptId());
+            Map<String, Object> extra = new LinkedHashMap<>();
+            extra.put("outcome", outcome);
+            extra.put("metadataId", job.getMetadataId());
+            extra.put("workerId", identity.workerId());
+            extra.put("wallSeconds", u.getWallSeconds());
+            extra.put("stages", u.getStages());
+            extra.put("bytesIn", u.getBytesIn());
+            extra.put("bytesOut", u.getBytesOut());
+            extra.put("mediaSeconds", u.getMediaSeconds());
+            extra.put("pixels", u.getPixels());
+            extra.put("toolRuns", u.getToolRuns());
+            boolean ok = "success".equals(outcome);
+            kpiSink.accept(KpiRecord.builder()
+                    .transactionType(KpiRecord.TYPE_JOB)
+                    .transactionId(job.getJobId())
+                    .sessionId(job.getAttemptId())
+                    .actionName(String.valueOf(job.getJobType()))
+                    .threadName(Thread.currentThread().getName())
+                    .startTime(startedAt)
+                    .endTime(end)
+                    .duration(Duration.between(startedAt, end).toMillis())
+                    .transactionStatus(ok ? 0 : 1)
+                    .errorCode(ok ? null : outcome)
+                    .dataExtend(extra)
+                    .build());
+        } catch (Throwable t) {
+            log.warn("khong dung duoc ban ghi KPI JOB: {}", t.getClass().getSimpleName());
         }
     }
 
@@ -137,7 +213,7 @@ public class JobRuntime {
         return bytes / (1024 * 1024);
     }
 
-    private void fail(ProcessingJobEntity job, JobErrorEntry.Kind kind, String message, String detail,
+    private String fail(ProcessingJobEntity job, JobErrorEntry.Kind kind, String message, String detail,
                       boolean permanent, AttemptScope scope, AttemptMetrics metrics,
                       JobRuntimeProperties.Snapshot snap) {
         cleanupScope(scope, job.getAttemptId());
@@ -156,9 +232,10 @@ public class JobRuntime {
         }
         if (!ok) {
             log.warn("fencing reject khi finalize loi: job={} attempt={}", job.getJobId(), job.getAttemptId());
-            return;
+            return "fencing_reject";
         }
         log.info(metrics.logLine(job, dead ? "dead_letter" : "retry"));
+        return dead ? "dead_letter" : "retry";
     }
 
     private void cleanupScope(AttemptScope scope, String attemptId) {

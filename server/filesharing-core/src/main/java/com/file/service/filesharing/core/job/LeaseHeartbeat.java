@@ -2,7 +2,9 @@ package com.file.service.filesharing.core.job;
 
 import com.file.service.filesharing.core.entity.models.ProcessingJobEntity;
 import com.file.service.filesharing.core.job.tool.ToolRunner;
+import com.file.service.filesharing.core.logging.LogContext;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -42,6 +44,22 @@ public class LeaseHeartbeat {
     }
 
     private void loop() {
+        // thread rieng nen MDC cua thread chay attempt khong tu ke thua
+        MDC.put(LogContext.MDC_JOB_ID, job.getJobId());
+        MDC.put(LogContext.MDC_ATTEMPT_ID, job.getAttemptId());
+        MDC.put(LogContext.MDC_JOB_TYPE, String.valueOf(job.getJobType()));
+        MDC.put(LogContext.MDC_WORKER_ID, workerId);
+        try {
+            runLoop();
+        } finally {
+            MDC.remove(LogContext.MDC_JOB_ID);
+            MDC.remove(LogContext.MDC_ATTEMPT_ID);
+            MDC.remove(LogContext.MDC_JOB_TYPE);
+            MDC.remove(LogContext.MDC_WORKER_ID);
+        }
+    }
+
+    private void runLoop() {
         int failures = 0;
         while (!stopped) {
             try {

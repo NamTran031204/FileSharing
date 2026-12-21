@@ -107,14 +107,14 @@ public class SecurityConfig {
                 // chua xac thuc -> 401, da xac thuc thieu quyen -> 403 (envelope CommonResponse)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) ->
-                                SecurityResponseWriter.write(res, objectMapper, 401, ErrorCode.UNAUTHORIZED))
+                                SecurityResponseWriter.write(req, res, objectMapper, 401, ErrorCode.UNAUTHORIZED))
                         .accessDeniedHandler((req, res, ex) -> {
                             // chi nhan biet loi CSRF qua header nay, 403 con co nguyen nhan khac
                             if (ex instanceof CsrfException) {
                                 res.setHeader("X-CSRF-Error", "invalid");
-                                SecurityResponseWriter.write(res, objectMapper, 403, ErrorCode.CSRF_INVALID);
+                                SecurityResponseWriter.write(req, res, objectMapper, 403, ErrorCode.CSRF_INVALID);
                             } else {
-                                SecurityResponseWriter.write(res, objectMapper, 403, ErrorCode.FORBIDDEN);
+                                SecurityResponseWriter.write(req, res, objectMapper, 403, ErrorCode.FORBIDDEN);
                             }
                         }))
 

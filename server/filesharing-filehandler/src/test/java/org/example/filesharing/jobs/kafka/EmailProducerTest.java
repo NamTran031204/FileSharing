@@ -69,4 +69,23 @@ class EmailProducerTest {
 
         assertNotNull(in.getLocale());
     }
+
+    @Test
+    void coRequestIdTrongMdc_guiRecordKemHeader() {
+        org.slf4j.MDC.put("requestId", "req-55");
+        try {
+            producer.sendEmail(dto(null));
+        } finally {
+            org.slf4j.MDC.clear();
+        }
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<org.apache.kafka.clients.producer.ProducerRecord<String, EmailSenderRequestDto>> cap =
+                ArgumentCaptor.forClass(org.apache.kafka.clients.producer.ProducerRecord.class);
+        verify(template).send(cap.capture());
+        var h = cap.getValue().headers().lastHeader("X-Request-Id");
+        assertEquals("req-55", new String(h.value(), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("notification_email_sender", cap.getValue().topic());
+        assertEquals(cap.getValue().value().getDedupKey(), cap.getValue().key());
+    }
 }

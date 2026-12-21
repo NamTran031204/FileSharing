@@ -9,7 +9,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import com.file.service.filesharing.core.logging.LogContext;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.example.filesharing.configurations.AuthCookies;
 import org.example.filesharing.entities.models.UserAccessTokenEntity;
 import org.example.filesharing.entities.models.UserEntity;
@@ -102,13 +104,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     new UsernamePasswordAuthenticationToken(u, null, authorities);
             authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authToken);
+            // SecurityContext bi xoa truoc khi filter KPI ngoai cung ket thuc nen luu user vao request attribute va MDC
+            request.setAttribute(LogContext.ATTR_USER_ID, u.getUserId());
+            request.setAttribute(LogContext.ATTR_USER_NAME, u.getEmail());
+            MDC.put(LogContext.MDC_USER_ID, u.getUserId());
         } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
             SecurityContextHolder.clearContext();
         } catch (DataAccessException e) {
             // loi ha tang khong phai het phien: 500 de client khong dang xuat (D16)
             log.error("Tra phien loi: {}", e.getClass().getSimpleName());
             SecurityContextHolder.clearContext();
-            SecurityResponseWriter.write(response, objectMapper, 500, ErrorCode.MONGO_ERROR);
+            SecurityResponseWriter.write(request, response, objectMapper, 500, ErrorCode.MONGO_ERROR);
             return;
         }
 

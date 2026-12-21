@@ -25,6 +25,9 @@ public class MongoIndexBootstrapConfig {
     private final MongoTemplate mongoTemplate;
     private final RuntimeSettings runtimeSettings;
 
+    @org.springframework.beans.factory.annotation.Value("${filesharing.log-kpi.ttl:30d}")
+    private Duration kpiTtl;
+
     // order 0 de AdminSeedRunner (order 10) luon chay sau khi index user da co
     @Bean
     @Order(0)
@@ -42,6 +45,7 @@ public class MongoIndexBootstrapConfig {
             applyProcessingJobsIndexes();
             applyNotificationDeliveriesIndexes();
             applyAuditLogsIndexes();
+            applyKpiLogsIndexes();
             applyNotificationsIndexes();
             applyUploadSessionsIndexes();
             applyProofSelectionIndexes();
@@ -293,6 +297,16 @@ public class MongoIndexBootstrapConfig {
                     .append("index", new Document("name", name).append("expireAfterSeconds", seconds)));
             log.info("Doi TTL index {}.{} thanh {}s", collection, name, seconds);
         }
+    }
+
+    // kpi_logs: TTL theo startTime (kieu Date); cac index con lai phuc vu tra cuu theo request/user/status/loai
+    private void applyKpiLogsIndexes() {
+        IndexOperations ops = mongoTemplate.indexOps("kpi_logs");
+        ops.createIndex(new Index().on("startTime", Sort.Direction.ASC).expire(kpiTtl));
+        ops.createIndex(new Index().on("requestId", Sort.Direction.ASC));
+        ops.createIndex(new Index().on("userId", Sort.Direction.ASC).on("startTime", Sort.Direction.DESC));
+        ops.createIndex(new Index().on("httpStatusCode", Sort.Direction.ASC).on("startTime", Sort.Direction.DESC));
+        ops.createIndex(new Index().on("transactionType", Sort.Direction.ASC).on("startTime", Sort.Direction.DESC));
     }
 
     private void applyAuditLogsIndexes() {

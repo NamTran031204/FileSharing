@@ -1,6 +1,7 @@
 package com.file.service.filesharing.core.exceptions;
 
 import com.file.service.filesharing.core.entity.CommonResponse;
+import com.file.service.filesharing.core.logging.LogContext;
 import com.file.service.filesharing.core.exceptions.specException.CommonException;
 import com.file.service.filesharing.core.exceptions.specException.FileBusinessException;
 import com.file.service.filesharing.core.exceptions.specException.UserBusinessException;
@@ -18,6 +19,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.WebRequest;
 
 
@@ -27,6 +29,13 @@ import org.springframework.web.context.request.WebRequest;
 public class GlobalExceptionHandler {
 
     private final MessageSource messageSource;
+
+    // ghi lai loi vao request attribute de filter KPI ngoai cung doc sau khi chain ket thuc (response khong duoc doc)
+    private static void mark(WebRequest request, ErrorCode code, Exception ex) {
+        request.setAttribute(LogContext.ATTR_ERROR_CODE, code.name(), RequestAttributes.SCOPE_REQUEST);
+        request.setAttribute(LogContext.ATTR_ERROR_DESCRIPTION, code.getMessage(), RequestAttributes.SCOPE_REQUEST);
+        request.setAttribute(LogContext.ATTR_EXCEPTION, ex, RequestAttributes.SCOPE_REQUEST);
+    }
 
     /**
      * Dich message theo locale cua request (Accept-Language).
@@ -66,6 +75,7 @@ public class GlobalExceptionHandler {
             args = ce.getArgs();
         }
 
+        mark(request, errorCode, ex);
         CommonResponse<Object> response = CommonResponse.fail(
                 errorCode,
                 localize(errorCode, ex.getMessage(), args)
@@ -88,6 +98,7 @@ public class GlobalExceptionHandler {
             MongoSecurityException.class
     })
     public ResponseEntity<CommonResponse<Object>> handleGlobalException(Exception ex, WebRequest request) {
+        mark(request, ErrorCode.MONGO_ERROR, ex);
         CommonResponse<Object> response = CommonResponse.fail(
                 ErrorCode.MONGO_ERROR,
                 localize(ErrorCode.MONGO_ERROR, null, null)
@@ -101,6 +112,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({HttpMessageNotReadableException.class})
     public ResponseEntity<CommonResponse<Object>> handleHttpMessageNotReadableException(HttpMessageNotReadableException ex, WebRequest request) {
+        mark(request, ErrorCode.INTERNAL_SERVER_ERROR, ex);
         CommonResponse<Object> response = CommonResponse.fail(
                 ErrorCode.INTERNAL_SERVER_ERROR,
                 ex.getMessage()
@@ -114,6 +126,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({MethodArgumentNotValidException.class})
     public ResponseEntity<CommonResponse<Object>> handleHttpMessageNotReadableException(MethodArgumentNotValidException ex, WebRequest request) {
+        mark(request, ErrorCode.INTERNAL_SERVER_ERROR, ex);
         CommonResponse<Object> response = CommonResponse.fail(
                 ErrorCode.INTERNAL_SERVER_ERROR,
                 localize(ErrorCode.INTERNAL_SERVER_ERROR, "validation.invalidInput", null)
@@ -128,6 +141,7 @@ public class GlobalExceptionHandler {
     // route hoac method khong ton tai tra 404, khong roi vao 500 chung
     @ExceptionHandler({NoResourceFoundException.class, HttpRequestMethodNotSupportedException.class})
     public ResponseEntity<CommonResponse<Object>> handleNotFound(Exception ex, WebRequest request) {
+        mark(request, ErrorCode.NOT_FOUND, ex);
         return ResponseEntity
                 .status(ErrorCode.NOT_FOUND.getHttpStatus())
                 .body(CommonResponse.fail(ErrorCode.NOT_FOUND, localize(ErrorCode.NOT_FOUND, null, null)));
@@ -137,6 +151,7 @@ public class GlobalExceptionHandler {
     // (AuthorizationDeniedException la con cua AccessDeniedException, liet ke ro cho de doc)
     @ExceptionHandler({AccessDeniedException.class, AuthorizationDeniedException.class})
     public ResponseEntity<CommonResponse<Object>> handleAccessDenied(Exception ex, WebRequest request) {
+        mark(request, ErrorCode.FORBIDDEN, ex);
         return ResponseEntity
                 .status(ErrorCode.FORBIDDEN.getHttpStatus())
                 .body(CommonResponse.fail(ErrorCode.FORBIDDEN, localize(ErrorCode.FORBIDDEN, null, null)));
@@ -144,6 +159,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<CommonResponse<Object>> handleException(Exception ex, WebRequest request) {
+        mark(request, ErrorCode.INTERNAL_SERVER_ERROR, ex);
         CommonResponse<Object> response = CommonResponse.fail(
                 ErrorCode.INTERNAL_SERVER_ERROR,
                 ex.getMessage()

@@ -1,5 +1,6 @@
 package com.file.service.filesharing.core.job;
 
+import com.file.service.filesharing.core.logging.KpiPublisher;
 import com.file.service.filesharing.core.setting.RuntimeSettings;
 import io.github.resilience4j.bulkhead.Bulkhead;
 import io.github.resilience4j.bulkhead.BulkheadRegistry;
@@ -43,8 +44,13 @@ public class JobRuntimeAutoConfiguration {
 
     @Bean
     public JobRuntime jobRuntime(JobStore store, JobStorage storage, JobRuntimeProperties props,
-                                 WorkerIdentity identity, List<JobExecutor> executors) {
-        return new JobRuntime(store, storage, props, identity, executors);
+                                 WorkerIdentity identity, List<JobExecutor> executors,
+                                 ObjectProvider<KpiPublisher> kpi) {
+        // KPI tat hoac thieu Kafka thi sink no-op
+        KpiPublisher publisher = kpi.getIfAvailable();
+        return new JobRuntime(store, storage, props, identity, executors,
+                publisher == null ? r -> {
+                } : publisher::publish);
     }
 
     @Bean

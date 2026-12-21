@@ -8,6 +8,12 @@ import com.file.service.filesharing.core.entity.models.AssetEntity;
 import com.file.service.filesharing.core.entity.models.FolderEntity;
 import org.example.filesharing.entities.models.UserEntity;
 import com.file.service.filesharing.core.entity.models.auditlog.AuditChanges;
+import com.file.service.filesharing.core.entity.models.auditlog.AuditRequestInfo;
+import com.file.service.filesharing.core.logging.LogContext;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.MDC;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import com.file.service.filesharing.core.entity.models.AuditLogEntity;
 import com.file.service.filesharing.core.enums.AuditAction;
 import com.file.service.filesharing.core.enums.AuditActorType;
@@ -83,7 +89,7 @@ public class AuditLogServiceImpl implements AuditLogService {
                 .reviewSessionId(trimToNull(dto.getReviewSessionId()))
                 .projectId(resolveProjectId(dto))
                 .changes(dto.getChanges())
-                .requestInfo(dto.getRequestInfo())
+                .requestInfo(dto.getRequestInfo() != null ? dto.getRequestInfo() : currentRequestInfo())
                 .timestamp(dto.getTimestamp() != null ? dto.getTimestamp() : Instant.now())
                 .expiresAt(dto.getExpiresAt())
                 .build();
@@ -127,6 +133,22 @@ public class AuditLogServiceImpl implements AuditLogService {
         return PageResult.<AuditLogItemDTO>builder()
                 .totalCount(totalCount)
                 .data(data)
+                .build();
+    }
+
+    // audit tao tren thread HTTP request thi gan request id/IP/UA; ngoai request (scheduler, consumer) tra null
+    private static AuditRequestInfo currentRequestInfo() {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
+            return null;
+        }
+        HttpServletRequest req = attrs.getRequest();
+        Object id = req.getAttribute(LogContext.ATTR_REQUEST_ID);
+        String requestId = id != null ? id.toString() : MDC.get(LogContext.MDC_REQUEST_ID);
+        String ua = req.getHeader("User-Agent");
+        return AuditRequestInfo.builder()
+                .requestId(requestId)
+                .ipAddress(req.getRemoteAddr())
+                .userAgent(ua != null && ua.length() > 512 ? ua.substring(0, 512) : ua)
                 .build();
     }
 

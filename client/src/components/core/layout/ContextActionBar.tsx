@@ -133,14 +133,14 @@ const ContextActionBar = ({
                         />
                     </Tooltip>
                 )}
-                <Tooltip title={i18n.t('core:contextActionBar.translateFileNamesAndComments')}>
-                    <Button
-                        icon={<TranslationOutlined />}
-                        onClick={onTranslate}
-                    >
-                        <span className="hidden sm:inline">{i18n.t('core:contextActionBar.translate')}</span>
-                    </Button>
-                </Tooltip>
+                {/*<Tooltip title={i18n.t('core:contextActionBar.translateFileNamesAndComments')}>*/}
+                {/*    <Button*/}
+                {/*        icon={<TranslationOutlined />}*/}
+                {/*        onClick={onTranslate}*/}
+                {/*    >*/}
+                {/*        <span className="hidden sm:inline">{i18n.t('core:contextActionBar.translate')}</span>*/}
+                {/*    </Button>*/}
+                {/*</Tooltip>*/}
                 <Tooltip title={i18n.t('core:contextActionBar.download')}>
                     <Button
                         icon={<DownloadOutlined />}

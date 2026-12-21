@@ -6,6 +6,9 @@ server:
   port: 5000
 
 spring:
+  profiles:
+    # bat file KPI (logger KPI_LOG) trong logback-spring.xml cua core
+    include: kpi-file
   messages:
     basename: i18n/messages
     encoding: UTF-8

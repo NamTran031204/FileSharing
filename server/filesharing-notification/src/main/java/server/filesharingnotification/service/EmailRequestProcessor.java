@@ -63,26 +63,27 @@ public class EmailRequestProcessor {
 
     // exception cua mail co the lap lai dia chi nguoi nhan nen chi log ten lop, khong gan cause
     @SuppressWarnings("java:S1166")
-    public void process(EmailSenderRequestDto input) {
+    /** Tra ket qua cho consumer ghi KPI; exception van nem ra cho error handler nhu cu. */
+    public EmailDeliveryResult process(EmailSenderRequestDto input) {
         EmailRequestValidator.validate(input);
         EmailType type = input.getType() != null ? input.getType() : EmailType.DOWNLOAD_LINK;
         boolean hasKey = input.getDedupKey() != null && !input.getDedupKey().isBlank();
         String key = hasKey ? input.getDedupKey() : UUID.randomUUID().toString();
         if (hasKey && recorder.isSuccess(key)) {
             log.info("email already delivered, skipped dedupKey={}", key);
-            return;
+            return EmailDeliveryResult.SKIPPED;
         }
         if (!mailSenderFactory.isEnabled()) {
             finish(key, type, input, EmailDeliveryResult.SKIPPED, EmailDeliveryReason.DISABLED);
-            return;
+            return EmailDeliveryResult.SKIPPED;
         }
         if (!mailSenderFactory.isConfigured()) {
             finish(key, type, input, EmailDeliveryResult.SKIPPED, EmailDeliveryReason.NOT_CONFIGURED);
-            return;
+            return EmailDeliveryResult.SKIPPED;
         }
         if (!passwordReadable()) {
             finish(key, type, input, EmailDeliveryResult.FAILED, EmailDeliveryReason.PASSWORD_UNDECRYPTABLE);
-            return;
+            return EmailDeliveryResult.FAILED;
         }
         awaitSlot(mailSenderFactory.rateLimitPerSecond());
         try {
@@ -92,7 +93,7 @@ public class EmailRequestProcessor {
         } catch (FileBusinessException e) {
             if (e.getErrorCode() == ErrorCode.SETTING_CIPHER_FAILED) {
                 finish(key, type, input, EmailDeliveryResult.FAILED, EmailDeliveryReason.PASSWORD_UNDECRYPTABLE);
-                return;
+                return EmailDeliveryResult.FAILED;
             }
             throw reject(key, type, input, EmailDeliveryReason.TEMPLATE_ERROR, e);
         } catch (RuntimeException e) {
@@ -107,6 +108,7 @@ public class EmailRequestProcessor {
         }
         recorder.record(key, type.name(), input.getToEmail().trim(), EmailDeliveryResult.SUCCESS, null);
         log.info("email sent dedupKey={}", key);
+        return EmailDeliveryResult.SUCCESS;
     }
 
     private void send(EmailType type, EmailSenderRequestDto input) throws MessagingException {
