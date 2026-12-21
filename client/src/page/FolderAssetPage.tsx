@@ -1,4 +1,4 @@
-import { CloudUploadOutlined, CopyOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, ShareAltOutlined, UserOutlined } from '@ant-design/icons';
+import { CloudUploadOutlined, CopyOutlined, FolderAddOutlined, FolderOpenOutlined, GlobalOutlined, SafetyOutlined, ShareAltOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Modal, Select, Tag } from 'antd';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,8 +21,9 @@ import { type ActionDropdownItem } from '../components/core/common/ActionDropdow
 import { type AssetType } from '../components/assets/AssetCard.tsx';
 import FolderTreePanel, { type FolderTreeNode } from '../components/folder/FolderTreePanel.tsx';
 import FolderAssetCommonCrudPage from '../components/core/crud/FolderAssetCommonCrudPage';
-import UploadAssetButton from '../components/assets/UploadAssetButton.tsx';
-import UploadFolderButton from '../components/folder/UploadFolderButton.tsx';
+import UploadDropzone from '../components/upload/UploadDropzone.tsx';
+import CreateFolderModal from '../components/folder/CreateFolderModal.tsx';
+import type { UploadEntries } from '../utils/collectUploadEntries';
 import ContextActionBar from '../components/core/layout/ContextActionBar.tsx';
 import FolderInsightPanel, {
     type InsightProcessingItem,
@@ -112,7 +113,7 @@ const FolderAssetPage = observer(function FolderAssetPage() {
     const { projectId } = useParams<{ projectId: string }>();
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const { folderStore, sessionStore } = useStore();
+    const { folderStore, sessionStore, uploadManagerStore } = useStore();
 
     const currentFolderId = searchParams.get('folderId') ?? undefined;
     const projectName = sessionStore.currentProjectName || projectId || i18n.t('layout:folderAssetPage.project');
@@ -322,6 +323,21 @@ const FolderAssetPage = observer(function FolderAssetPage() {
         void folderStore.fetchAssetsPage(projectId, currentFolderId);
         void folderStore.fetchTree(projectId);
     };
+
+    const handleUploadPicked = (entries: UploadEntries) => {
+        if (!projectId) return;
+        uploadManagerStore.enqueue(entries, { projectId, parentFolderId: currentFolderId });
+        folderStore.closeModal();
+    };
+
+    // upload chạy nền: mỗi đợt xong thì làm mới folder đang mở
+    const finishedCount = uploadManagerStore.finishedCount;
+    const seenFinishedCount = useRef(finishedCount);
+    useEffect(() => {
+        if (seenFinishedCount.current === finishedCount) return;
+        seenFinishedCount.current = finishedCount;
+        handleMutationSuccess();
+    });
 
     const breadcrumbFolders = useMemo((): FolderTreeItemDTO[] => {
         if (!currentFolderId) return [];
@@ -663,6 +679,13 @@ const FolderAssetPage = observer(function FolderAssetPage() {
 
     const newActions: ActionDropdownItem<unknown>[] = [
         {
+            title: 'newFolder',
+            permission: Action.UPLOAD,
+            titleCustom: i18n.t('layout:folderAssetPage.newFolder'),
+            icon: <FolderAddOutlined className="text-base text-primary" />,
+            onClick: () => folderStore.openCreateFolderModal(),
+        },
+        {
             title: 'uploadFile',
             permission: Action.UPLOAD,
             titleCustom: i18n.t('layout:folderAssetPage.uploadFile'),
@@ -862,6 +885,15 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                 />
             )}
 
+            {folderStore.isCreateFolderOpen && projectId && (
+                <CreateFolderModal
+                    projectId={projectId}
+                    parentFolderId={currentFolderId}
+                    onClose={() => folderStore.closeModal()}
+                    onCreated={handleMutationSuccess}
+                />
+            )}
+
             <Modal
                 open={folderStore.isUploadAssetOpen || folderStore.isUploadFolderOpen}
                 onCancel={() => folderStore.closeModal()}
@@ -875,18 +907,10 @@ const FolderAssetPage = observer(function FolderAssetPage() {
                 }
                 destroyOnHidden
             >
-                <div className="max-h-[70vh] overflow-auto">
-                    {folderStore.isUploadFolderOpen
-                        ? <UploadFolderButton
-                            parentFolderId={currentFolderId}
-                            onSuccess={handleMutationSuccess}
-                          />
-                        : <UploadAssetButton
-                            parentFolderId={currentFolderId}
-                            onSuccess={handleMutationSuccess}
-                          />
-                    }
-                </div>
+                <UploadDropzone
+                    mode={folderStore.isUploadFolderOpen ? 'folder' : 'files'}
+                    onPicked={handleUploadPicked}
+                />
             </Modal>
         </>
     );

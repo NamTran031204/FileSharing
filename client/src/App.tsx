@@ -4,6 +4,7 @@ import {ToastContainer} from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import ProtectedRoute from "./components/ProtectedRoute.tsx";
 import BusyOverlay from "./components/core/common/BusyOverlay";
+import UploadPanel from "./components/upload/UploadPanel.tsx";
 import AccessDeniedScreen from "./components/share/AccessDeniedScreen.tsx";
 import NotFoundScreen from "./components/share/NotFoundScreen.tsx";
 import {type AppRoute, ROUTER_CONFIG} from './utils/RouterConfigUtil.tsx';
@@ -138,6 +139,7 @@ const App = () => {
             </AccessDeniedGate>
             <ToastContainer />
             <BusyOverlay />
+            <UploadPanel />
         </BrowserRouter>
     );
 };

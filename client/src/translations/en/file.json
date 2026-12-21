@@ -144,22 +144,6 @@
     "profile": "Profile",
     "trash": "Trash"
   },
-  "uploadAssetButton": {
-    "uploadFile": "Upload File",
-    "dragAndDropOrSelect": "Drag and drop or select a file to upload",
-    "supportAllFileTypes": "Support all file types",
-    "chunk": "Chunk: {{currentChunk}}/{{totalChunks}}",
-    "uploaded": "Uploaded",
-    "speed": "Speed",
-    "chunkSize": "Chunk Size",
-    "eta": "ETA",
-    "uploadError": "Upload Error",
-    "uploadSuccessful": "Upload Successful!",
-    "cancel": "Cancel",
-    "dropYourFileHere": "Drop your file here",
-    "clickToUploadOrDrag": "Click to upload or drag and drop",
-    "uploading": "Uploading..."
-  },
   "downloadProgress": {
     "cancel": "Cancel",
     "error": "Error: {{error}}",

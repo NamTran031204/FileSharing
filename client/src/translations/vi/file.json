@@ -144,22 +144,6 @@
     "profile": "Hồ sơ",
     "trash": "Thùng rác"
   },
-  "uploadAssetButton": {
-    "uploadFile": "Tải file lên",
-    "dragAndDropOrSelect": "Kéo thả hoặc chọn file để tải lên",
-    "supportAllFileTypes": "Hỗ trợ mọi loại file",
-    "chunk": "Phân đoạn: {{currentChunk}}/{{totalChunks}}",
-    "uploaded": "Đã tải lên",
-    "speed": "Tốc độ",
-    "chunkSize": "Kích thước phân đoạn",
-    "eta": "Còn lại",
-    "uploadError": "Lỗi tải lên",
-    "uploadSuccessful": "Tải lên thành công!",
-    "cancel": "Hủy",
-    "dropYourFileHere": "Thả file vào đây",
-    "clickToUploadOrDrag": "Nhấp để tải lên hoặc kéo thả",
-    "uploading": "Đang tải lên..."
-  },
   "downloadProgress": {
     "cancel": "Hủy",
     "error": "Lỗi: {{error}}",

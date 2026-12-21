@@ -31,12 +31,6 @@
     "hours": "{{n}}h ago",
     "days": "{{n}}d ago"
   },
-  "folderParser": {
-    "rootNameRequired": "Root folder name is required",
-    "noFiles": "No files found in selected folder",
-    "duplicatePath": "Duplicate file path detected: {{path}}",
-    "invalidPath": "Invalid relative path: {{path}}"
-  },
   "auth": {
     "registerFailed": "Register failed",
     "loginFailed": "Login failed",

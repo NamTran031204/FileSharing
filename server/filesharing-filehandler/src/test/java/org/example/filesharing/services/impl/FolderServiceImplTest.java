@@ -14,6 +14,8 @@ import org.example.filesharing.entities.dtos.folder.FolderDetailDTO;
 import org.example.filesharing.entities.dtos.folder.FolderFilterRequestDTO;
 import org.example.filesharing.entities.dtos.folder.FolderListItemDTO;
 import org.example.filesharing.entities.dtos.folder.FolderTreeItemDTO;
+import org.example.filesharing.entities.dtos.folder.FolderTreeCreateRequestDTO;
+import org.example.filesharing.entities.dtos.folder.FolderTreeNodeDTO;
 import org.example.filesharing.entities.models.UserEntity;
 import org.example.filesharing.repositories.AssetRepo;
 import org.example.filesharing.repositories.FolderRepo;
@@ -26,6 +28,7 @@ import org.example.filesharing.utils.access.Action;
 import org.example.filesharing.utils.access.ResourceRef;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.UpdateDefinition;
@@ -268,5 +271,46 @@ class FolderServiceImplTest {
             assertEquals(ErrorCode.FOLDER_CIRCULAR_REFERENCE, e.getErrorCode());
         }
         verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(FolderEntity.class));
+    }
+
+    private FolderTreeCreateRequestDTO treeRequest(String parentId) {
+        // BaseAuditService inject bằng @Autowired nên test phải set tay
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                service, org.example.filesharing.services.baseService.BaseAuditService.class,
+                "auditService", auditService, AuditService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "auditService", auditService);
+        return FolderTreeCreateRequestDTO.builder().projectId(PX).parentFolderId(parentId).rootFolderName("docs")
+                .folders(List.of(FolderTreeNodeDTO.builder().clientFolderKey("docs").folderName("docs")
+                        .relativeFolderPath("docs").level(1).build()))
+                .build();
+    }
+
+    @Test
+    void createTreeStoresLevelRelativeToRealParent() {
+        f1a.setLevel(2);
+        f1a.setAncestorIds(new ArrayList<>(List.of("f1")));
+        when(folderRepo.findById("f1a")).thenReturn(Optional.of(f1a));
+        when(folderRepo.save(any(FolderEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.createFolderTree(treeRequest("f1a"));
+
+        ArgumentCaptor<FolderEntity> saved = ArgumentCaptor.forClass(FolderEntity.class);
+        verify(folderRepo).save(saved.capture());
+        assertEquals(3, saved.getValue().getLevel());
+        assertEquals(List.of("f1", "f1a"), saved.getValue().getAncestorIds());
+    }
+
+    @Test
+    void createTreeDoesNotReuseTrashedSibling() {
+        FolderEntity trashed = folder("old", null);
+        trashed.setFolderName("docs");
+        trashed.setIsTrash(true);
+        when(mongoTemplate.find(any(Query.class), eq(FolderEntity.class))).thenReturn(List.of(trashed));
+        when(folderRepo.save(any(FolderEntity.class))).thenAnswer(i -> i.getArgument(0));
+
+        var result = service.createFolderTree(treeRequest(null));
+
+        assertEquals(1, result.getCreatedFolders().size());
+        assertEquals(0, result.getExistingFolders().size());
     }
 }

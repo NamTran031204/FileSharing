@@ -1,59 +1,32 @@
-import {makeAutoObservable, observable, runInAction} from 'mobx';
+import {makeAutoObservable, runInAction} from 'mobx';
 import {v4 as uuidv4} from 'uuid';
 import {MediaType} from '../api/api/index.defs';
-import type {FolderManifest} from '../utils/folderUploadParser';
-import {
-    buildUploadQueue,
-    createAssetUploadSession,
-    createFolderTree,
-    findResumableSession,
-    type UploadQueueItem,
-} from '../service/folderUploadService';
+import type {UploadEntries} from '../utils/collectUploadEntries';
+import {createAssetUploadSession, createFolderTree, findResumableSession} from '../service/folderUploadService';
 import {uploadService, type UploadProgress} from '../service/uploadService';
 import i18n from '../i18n';
 
-export type UploadJobType = 'single' | 'folder';
+export type UploadJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'CANCELLED';
 
-export type UploadJobStatus =
-    | 'DRAFT'
-    | 'READY'
-    | 'QUEUED'
-    | 'RUNNING'
-    | 'COMPLETED'
-    | 'PARTIAL_FAILED'
-    | 'FAILED'
-    | 'CANCELLED';
-
-export interface UploadJobContext {
-    projectId: string;
-    parentFolderId?: string;
-    baseFolderPath?: string;
-    targetFolderId?: string;
+export interface UploadItem {
+    file: File;
+    folderPath: string;
+    status: 'PENDING' | 'UPLOADING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+    error?: string;
 }
 
+/** Một đợt tải = một lần thả/chọn. */
 export interface UploadJob {
     jobId: string;
-    type: UploadJobType;
     status: UploadJobStatus;
-    isCreatingTree: boolean;
-    context: UploadJobContext;
-    manifest?: FolderManifest;
-    folderPathToId: Map<string, string>;
-    queue: UploadQueueItem[];
-    currentIndex: number;
+    projectId: string;
+    parentFolderId?: string;
+    folderPaths: string[];
+    items: UploadItem[];
     currentProgress: UploadProgress | null;
-    stats: {
-        totalBytes: number;
-        completedBytes: number;
-        uploadedCount: number;
-        failedCount: number;
-    };
-    error: {
-        treeError?: string;
-        uploadError?: string;
-    };
+    /** Lỗi của cả đợt (tạo cây folder thất bại). */
+    error?: string;
     cancelRequested: boolean;
-    file?: File;
 }
 
 const inferMediaType = (mimeType: string): MediaType => {
@@ -62,118 +35,43 @@ const inferMediaType = (mimeType: string): MediaType => {
     return MediaType.DESIGN;
 };
 
+// ưu tiên message của server thay vì "Request failed with status code 500" của axios
+const errorText = (error: unknown) =>
+    (error as {response?: {data?: {message?: string}}} | null)?.response?.data?.message
+    ?? (error instanceof Error ? error.message : i18n.t('message:uploadManagerStore.uploadFailed'));
+
 export class UploadManagerStore {
-    jobsById = new Map<string, UploadJob>();
-    isWorkerRunning = false;
-    activeJobId: string | null = null;
+    jobs: UploadJob[] = [];
+    /** Tăng mỗi khi một đợt kết thúc, để màn hình làm mới danh sách. */
+    finishedCount = 0;
+    // uploadService chỉ chạy được một file một lúc nên các đợt nối đuôi nhau
+    private chain: Promise<void> = Promise.resolve();
 
     constructor() {
         makeAutoObservable(this);
     }
 
-    // ── Public API ────────────────────────────────────────────────────────────
-
-    createSingleJob(file: File, context: {projectId: string; folderId: string}): string {
-        const jobId = uuidv4();
-        const job = observable<UploadJob>({
-            jobId,
-            type: 'single',
-            status: 'READY',
-            isCreatingTree: false,
-            context: {projectId: context.projectId, targetFolderId: context.folderId},
-            folderPathToId: new Map(),
-            queue: [],
-            currentIndex: -1,
-            currentProgress: null,
-            stats: {totalBytes: file.size, completedBytes: 0, uploadedCount: 0, failedCount: 0},
-            error: {},
-            cancelRequested: false,
-            file,
-        });
-        this.jobsById.set(jobId, job);
-        return jobId;
+    get isBusy(): boolean {
+        return this.jobs.some((job) => job.status === 'QUEUED' || job.status === 'RUNNING');
     }
 
-    createFolderJob(
-        manifest: FolderManifest,
-        context: {projectId: string; parentFolderId?: string; baseFolderPath?: string}
-    ): string {
-        const jobId = uuidv4();
-        const job = observable<UploadJob>({
-            jobId,
-            type: 'folder',
-            status: 'DRAFT',
-            isCreatingTree: false,
-            context: {
-                projectId: context.projectId,
-                parentFolderId: context.parentFolderId,
-                baseFolderPath: context.baseFolderPath,
-            },
-            manifest,
-            folderPathToId: new Map(),
-            queue: [],
-            currentIndex: -1,
+    enqueue(entries: UploadEntries, context: {projectId: string; parentFolderId?: string}): void {
+        this.jobs.push({
+            jobId: uuidv4(),
+            status: 'QUEUED',
+            ...context,
+            folderPaths: entries.folderPaths,
+            items: entries.files.map(({file, folderPath}) => ({file, folderPath, status: 'PENDING'})),
             currentProgress: null,
-            stats: {totalBytes: manifest.totalBytes, completedBytes: 0, uploadedCount: 0, failedCount: 0},
-            error: {},
             cancelRequested: false,
         });
-        this.jobsById.set(jobId, job);
-        return jobId;
-    }
-
-    async createTree(jobId: string): Promise<void> {
-        const job = this.jobsById.get(jobId);
-        if (!job || job.type !== 'folder' || !job.manifest || job.status !== 'DRAFT') return;
-
-        runInAction(() => {
-            job.isCreatingTree = true;
-            job.error.treeError = undefined;
-        });
-
-        try {
-            const result = await createFolderTree({
-                projectId: job.context.projectId,
-                parentFolderId: job.context.parentFolderId,
-                baseFolderPath: job.context.baseFolderPath,
-                rootFolderName: job.manifest.rootFolderName,
-                // FolderNode is structurally compatible with FolderTreeNodeDTO
-                folderNodes: job.manifest.folderNodes as never,
-            });
-
-            runInAction(() => {
-                job.folderPathToId = result.folderPathToId;
-                job.status = 'READY';
-                job.isCreatingTree = false;
-            });
-        } catch (error) {
-            runInAction(() => {
-                job.error.treeError = error instanceof Error ? error.message : i18n.t('message:uploadManagerStore.createFolderTreeFailed');
-                job.status = 'FAILED';
-                job.isCreatingTree = false;
-            });
-        }
-    }
-
-    start(jobId: string): void {
-        const job = this.jobsById.get(jobId);
-        if (!job || job.status !== 'READY') return;
-
-        if (this.isWorkerRunning) {
-            job.status = 'QUEUED';
-            return;
-        }
-
-        job.status = 'RUNNING';
-        this.isWorkerRunning = true;
-        this.activeJobId = jobId;
-        this.runWorker().catch(console.error);
+        const job = this.jobs[this.jobs.length - 1];
+        this.chain = this.chain.then(() => this.process(job));
     }
 
     cancel(jobId: string): void {
-        const job = this.jobsById.get(jobId);
+        const job = this.jobs.find((j) => j.jobId === jobId);
         if (!job) return;
-
         if (job.status === 'RUNNING') {
             job.cancelRequested = true;
             uploadService.cancelUpload();
@@ -182,208 +80,90 @@ export class UploadManagerStore {
         }
     }
 
-    // ── Computed helpers (readable from observer components) ──────────────────
-
-    getJob(jobId: string | null): UploadJob | undefined {
-        if (!jobId) return undefined;
-        return this.jobsById.get(jobId);
+    clearFinished(): void {
+        this.jobs = this.jobs.filter((job) => job.status === 'QUEUED' || job.status === 'RUNNING');
     }
 
-    jobOverallPercent(jobId: string): number {
-        const job = this.jobsById.get(jobId);
-        if (!job || !job.stats.totalBytes) return 0;
-        const uploaded = job.stats.completedBytes + (job.currentProgress?.uploadedBytes ?? 0);
-        return Math.min(100, Math.round((uploaded / job.stats.totalBytes) * 100));
-    }
+    private async process(job: UploadJob): Promise<void> {
+        if (job.status !== 'QUEUED') return;
+        runInAction(() => {
+            job.status = 'RUNNING';
+        });
 
-    jobShowProgress(jobId: string): boolean {
-        const job = this.jobsById.get(jobId);
-        return !!job && job.status === 'RUNNING' && job.currentIndex >= 0;
-    }
-
-    jobCanCreateTree(jobId: string): boolean {
-        const job = this.jobsById.get(jobId);
-        return !!job && job.type === 'folder' && job.status === 'DRAFT' && !job.isCreatingTree && !!job.manifest;
-    }
-
-    jobCanStartUpload(jobId: string): boolean {
-        const job = this.jobsById.get(jobId);
-        return !!job && job.status === 'READY';
-    }
-
-    jobCurrentItem(jobId: string): UploadQueueItem | undefined {
-        const job = this.jobsById.get(jobId);
-        if (!job || job.currentIndex < 0) return undefined;
-        return job.queue[job.currentIndex];
-    }
-
-    // ── Sequential worker loop ────────────────────────────────────────────────
-
-    private async runWorker(): Promise<void> {
         try {
-            while (true) {
-                const job = this.activeJobId ? this.jobsById.get(this.activeJobId) : undefined;
-                if (!job || job.status !== 'RUNNING') break;
+            const folderIds = job.folderPaths.length
+                ? await createFolderTree(job.projectId, job.parentFolderId, job.folderPaths)
+                : new Map<string, string>();
 
-                if (job.type === 'single') {
-                    await this.processSingleJob(job);
-                } else {
-                    await this.processFolderJob(job);
-                }
-
-                // Pick up next queued job, if any
-                const nextJob = Array.from(this.jobsById.values()).find(j => j.status === 'QUEUED');
-                runInAction(() => {
-                    if (nextJob) {
-                        nextJob.status = 'RUNNING';
-                        this.activeJobId = nextJob.jobId;
-                    } else {
-                        this.activeJobId = null;
-                    }
-                });
-
-                if (!this.activeJobId) break;
+            for (const item of job.items) {
+                if (job.cancelRequested) break;
+                await this.uploadItem(job, item, folderIds);
             }
-        } finally {
+        } catch (error) {
             runInAction(() => {
-                this.isWorkerRunning = false;
-                this.activeJobId = null;
-            });
-        }
-    }
-
-    private async processSingleJob(job: UploadJob): Promise<void> {
-        if (!job.file ) {
-            runInAction(() => {
-                job.status = 'FAILED';
-                job.error.uploadError = 'Missing file or target folder';
-            });
-            return;
-        }
-
-        const mimeType = job.file.type || 'application/octet-stream';
-        const singleItem: UploadQueueItem = {
-            file: job.file,
-            fileName: job.file.name,
-            relativePath: job.file.name,
-            folderRelativePath: '',
-            depth: 0,
-            size: job.file.size,
-            mimeType,
-            mediaType: inferMediaType(mimeType),
-            folderId: job.context.targetFolderId,
-            status: 'PENDING',
-        };
-
-        runInAction(() => {
-            job.queue = [singleItem];
-            job.stats.completedBytes = 0;
-            job.stats.uploadedCount = 0;
-            job.stats.failedCount = 0;
-        });
-
-        await this.runUploadLoop(job);
-    }
-
-    private async processFolderJob(job: UploadJob): Promise<void> {
-        if (!job.manifest || !job.folderPathToId.size) {
-            runInAction(() => {
-                job.status = 'FAILED';
-                job.error.uploadError = 'Folder tree not created — call createTree first';
-            });
-            return;
-        }
-
-        const {queue, errors} = buildUploadQueue(job.manifest.fileItems, job.folderPathToId);
-
-        runInAction(() => {
-            if (errors.length) job.error.uploadError = errors[0];
-            job.queue = queue;
-            job.stats.completedBytes = 0;
-            job.stats.uploadedCount = 0;
-            job.stats.failedCount = 0;
-        });
-
-        if (!queue.length) {
-            runInAction(() => {
-                job.status = 'FAILED';
-                job.error.uploadError = 'No files to upload after queue build';
-            });
-            return;
-        }
-
-        await this.runUploadLoop(job);
-    }
-
-    private async runUploadLoop(job: UploadJob): Promise<void> {
-        for (let i = 0; i < job.queue.length; i++) {
-            if (job.cancelRequested) break;
-
-            runInAction(() => {
-                job.currentIndex = i;
-                job.currentProgress = null;
-                job.queue[i] = {...job.queue[i], status: 'UPLOADING', errorMessage: undefined};
-            });
-
-            const item = job.queue[i];
-
-            try {
-                // Uu tien resume session dang do tu lan truoc (vi du reload tab) - tranh goi lai E1
-                // tao asset moi (se bo roi asset cu thanh mo coi). Chi khi khong co session nao con
-                // dung duoc thi moi tao moi.
-                const session = await findResumableSession(item.file) ?? await createAssetUploadSession({
-                    projectId: job.context.projectId,
-                    folderId: item.folderId,
-                    fileName: item.fileName,
-                    mimeType: item.mimeType,
-                    fileSize: item.size,
-                    mediaType: item.mediaType,
-                }, item.file);
-
-                runInAction(() => {
-                    job.queue[i] = {...job.queue[i], assetId: session.assetId, objectName: session.objectName};
+                job.error = errorText(error);
+                job.items.forEach((item) => {
+                    item.status = 'FAILED';
                 });
-
-                await uploadService.uploadFileWithSession(
-                    item.file,
-                    session,
-                    (progress) => {
-                        runInAction(() => {
-                            job.currentProgress = progress;
-                        });
-                    }
-                );
-
-                runInAction(() => {
-                    job.queue[i] = {...job.queue[i], status: 'COMPLETED'};
-                    job.stats.uploadedCount += 1;
-                    job.stats.completedBytes += item.size;
-                });
-            } catch (error) {
-                const message = error instanceof Error ? error.message : i18n.t('message:uploadManagerStore.uploadFailed');
-                runInAction(() => {
-                    job.queue[i] = {
-                        ...job.queue[i],
-                        status: job.cancelRequested ? 'CANCELLED' : 'FAILED',
-                        errorMessage: message,
-                    };
-                    job.stats.failedCount += 1;
-                    job.error.uploadError = message;
-                });
-            }
+            });
         }
 
         runInAction(() => {
             job.currentProgress = null;
             if (job.cancelRequested) {
-                job.status = 'CANCELLED';
-            } else if (job.stats.failedCount > 0 && job.stats.uploadedCount === 0) {
-                job.status = 'FAILED';
-            } else if (job.stats.failedCount > 0) {
-                job.status = 'PARTIAL_FAILED';
-            } else {
-                job.status = 'COMPLETED';
+                job.items.filter((i) => i.status === 'PENDING').forEach((i) => {
+                    i.status = 'CANCELLED';
+                });
             }
+            job.status = job.cancelRequested ? 'CANCELLED' : 'DONE';
+            this.finishedCount += 1;
         });
+    }
+
+    private async uploadItem(job: UploadJob, item: UploadItem, folderIds: Map<string, string>): Promise<void> {
+        runInAction(() => {
+            item.status = 'UPLOADING';
+            job.currentProgress = null;
+        });
+
+        try {
+            const folderId = item.folderPath ? folderIds.get(item.folderPath) : (job.parentFolderId ?? '');
+            if (folderId === undefined) {
+                throw new Error(i18n.t('message:folderUploadService.createFolderTreeFailed'));
+            }
+            const {file} = item;
+            const mimeType = file.type || 'application/octet-stream';
+
+            // Ưu tiên resume session dang dở để không sinh asset mồ côi
+            const session = await findResumableSession(file, job.projectId, folderId)
+                ?? await createAssetUploadSession({
+                    projectId: job.projectId,
+                    folderId,
+                    fileName: file.name,
+                    mimeType,
+                    fileSize: file.size,
+                    mediaType: inferMediaType(mimeType),
+                }, file);
+
+            // huỷ trong lúc đang tạo session: uploadFileWithSession sẽ reset cờ huỷ nên phải chặn ở đây
+            if (!job.cancelRequested) {
+                await uploadService.uploadFileWithSession(file, session, (progress) => {
+                    runInAction(() => {
+                        job.currentProgress = progress;
+                    });
+                });
+            }
+
+            runInAction(() => {
+                item.status = job.cancelRequested ? 'CANCELLED' : 'COMPLETED';
+                job.currentProgress = null;
+            });
+        } catch (error) {
+            runInAction(() => {
+                item.status = job.cancelRequested ? 'CANCELLED' : 'FAILED';
+                item.error = errorText(error);
+                job.currentProgress = null;
+            });
+        }
     }
 }

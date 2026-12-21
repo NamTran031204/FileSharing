@@ -21,6 +21,7 @@ interface SseAssetEvent {
 }
 
 type ActiveModal =
+    | 'create-folder'
     | 'upload-asset'
     | 'upload-folder'
     | 'edit-folder'
@@ -121,6 +122,8 @@ class FolderAssetStore extends CommonPagingStore {
             fetchTree: action,
             openUploadAssetModal: action,
             openUploadFolderModal: action,
+            openCreateFolderModal: action,
+            isCreateFolderOpen: computed,
             openEditFolderModal: action,
             openDeleteFolderModal: action,
             openEditAssetModal: action,
@@ -304,6 +307,15 @@ class FolderAssetStore extends CommonPagingStore {
     openUploadFolderModal(): void {
         this.closeModal();
         this.activeModal = 'upload-folder';
+    }
+
+    openCreateFolderModal(): void {
+        this.closeModal();
+        this.activeModal = 'create-folder';
+    }
+
+    get isCreateFolderOpen(): boolean {
+        return this.activeModal === 'create-folder';
     }
 
     openEditFolderModal(folderId: string): void {

@@ -39,41 +39,25 @@
     "advancedFilter": "Advanced filter",
     "collapseTree": "Collapse tree"
   },
-  "uploadFolderButton": {
-    "uploadFolder": "Upload Folder",
-    "selectAFolderCreateThe": "Select a folder, create the tree, then upload files sequentially.",
-    "selectFolder": "Select Folder",
-    "folderParseError": "Folder parse error",
-    "selectedFolder": "Selected folder:",
-    "folders": "Folders:",
-    "files": "Files:",
-    "size": "Size:",
-    "createFolderTree": "Create Folder Tree",
-    "startUpload": "Start Upload",
+  "upload": {
+    "dropFiles": "Drop files here",
+    "dropFolder": "Drop folders here",
+    "chooseFiles": "Choose files",
+    "chooseFolder": "Choose folder",
+    "nothingToUpload": "Nothing to upload",
+    "readFailed": "Could not read the dropped files or folders",
+    "uploading": "Uploading {{done}}/{{total}} files",
+    "finished": "Uploaded {{done}}/{{total}} files",
+    "preparing": "Preparing...",
     "cancel": "Cancel",
-    "folderTreeError": "Folder tree error",
-    "uploadWarning": "Upload warning",
-    "currentFile": "Current file: {{relativePath}}",
-    "file": "File",
-    "uploaded": "Uploaded:",
-    "overall": "Overall",
-    "currentFile2": "Current file",
-    "uploaded2": "Uploaded",
-    "speed": "Speed",
-    "chunkSize": "Chunk size",
-    "eta": "ETA",
-    "folderPickerNotSupported": "Folder picker is not supported in this browser.",
-    "failedToParseFolder": "Failed to parse folder",
-    "creatingFolderTree": "Creating folder tree",
-    "phase": {
-      "DRAFT": "Ready to create tree",
-      "READY": "Folder tree created",
-      "QUEUED": "Queued",
-      "RUNNING": "Uploading files",
-      "COMPLETED": "Completed",
-      "PARTIAL_FAILED": "Partial failed",
-      "FAILED": "Failed",
-      "CANCELLED": "Cancelled"
-    }
+    "close": "Close"
+  },
+  "createFolder": {
+    "title": "New folder",
+    "create": "Create",
+    "cancel": "Cancel",
+    "placeholder": "Folder name",
+    "invalidName": "Folder name cannot contain / or \\",
+    "failed": "Could not create the folder"
   }
 }

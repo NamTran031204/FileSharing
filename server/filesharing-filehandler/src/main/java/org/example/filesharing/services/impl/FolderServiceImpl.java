@@ -203,7 +203,9 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         int createdCount = 0;
 
         // Precompute base ancestorIds from the external parent folder (if any)
-        List<String> baseAncestorIds = buildAncestorIds(parentFolder);
+        // ancestorIds cua cha, chua gom chinh cha: buildAncestorIdsForNode se noi them
+        List<String> baseAncestorIds = parentFolder != null ? parentFolder.getAncestorIds() : null;
+        int baseLevel = parentFolder != null ? safeLevel(parentFolder.getLevel()) : 0;
 
         for (FolderTreeNodeDTO node : sortedNodes) {
             String parentRelativePath = trimToNull(node.getParentRelativeFolderPath());
@@ -239,7 +241,7 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
 
             FolderEntity saved = persistNewFolder(
                     projectId, effectiveParentId, node.getFolderName(),
-                    null, nodeAncestorIds, node.getLevel());
+                    null, nodeAncestorIds, baseLevel + node.getLevel());
 
             relativeToFolderId.put(node.getRelativeFolderPath(), saved.getFolderId());
             relativeToAncestorIds.put(node.getRelativeFolderPath(), nodeAncestorIds);
@@ -930,7 +932,7 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         }
     }
 
-    // ban trong thung rac co the trung ten voi ban dang dung, uu tien ban dang dung
+    // bo qua ban trong thung rac: tai vao do thi nguoi dung khong thay file
     private FolderEntity findSibling(String projectId, String parentFolderId, String folderName) {
         List<FolderEntity> siblings = mongoTemplate.find(Query.query(Criteria.where("projectId").is(projectId)
                 .and("parentFolderId").is(parentFolderId)
@@ -938,7 +940,7 @@ public class FolderServiceImpl extends BaseAuditService<FolderEntity> implements
         return siblings.stream()
                 .filter(f -> !Boolean.TRUE.equals(f.getIsTrash()))
                 .findFirst()
-                .orElse(siblings.isEmpty() ? null : siblings.get(0));
+                .orElse(null);
     }
 
     private ProjectEntity getProjectOrThrow(String projectId) {

@@ -4,10 +4,8 @@ import {UploadMode, UploadSessionStatus} from '../api/api/index.defs';
 import type {
     FolderTreeCreateResponseDTO,
     FolderTreeMappingDTO,
-    FolderTreeNodeDTO,
     MediaType,
 } from '../api/api/index.defs';
-import type {FolderFileItem} from '../utils/folderUploadParser';
 import fileApiResource from '../api/fileApi/fileApiResource';
 import i18n from '../i18n';
 
@@ -18,36 +16,6 @@ const toNumber = (value: unknown): number => {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : 0;
 };
-
-export interface CreateFolderTreeInput {
-    projectId: string;
-    parentFolderId?: string;
-    baseFolderPath?: string;
-    rootFolderName: string;
-    folderNodes: FolderTreeNodeDTO[];
-}
-
-export interface CreateFolderTreeResult {
-    folderPathToId: Map<string, string>;
-    folderMappings: FolderTreeMappingDTO[];
-    sessionId?: string;
-    rootFolderId?: string;
-}
-
-export type UploadItemStatus = 'PENDING' | 'UPLOADING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'SKIPPED';
-
-export interface UploadQueueItem extends FolderFileItem {
-    folderId: string;
-    status: UploadItemStatus;
-    errorMessage?: string;
-    assetId?: string;
-    objectName?: string;
-}
-
-export interface BuildUploadQueueResult {
-    queue: UploadQueueItem[];
-    errors: string[];
-}
 
 export interface AssetUploadSession {
     assetId: string;
@@ -61,9 +29,11 @@ export interface AssetUploadSession {
     urlExpiresAt: Date;
     expiresAt: Date;
     hardExpiresAt: Date;
+    /** Khoa localStorage de resume, xoa khi upload xong hoac huy */
+    snapshotKey: string;
 }
 
-// Persist {assetId, objectName, sessionId} theo dinh danh file (ten:size:lastModified) de lan sau
+// Persist {assetId, objectName, sessionId} theo dich den + file (project:folder:ten:size:lastModified) de lan sau
 // (vi du reload tab) nhan dung file cu -> resume dung session/asset da tao, khong goi lai E1 tao
 // asset moi (tranh sinh asset mo coi khi resume - quyet dinh kien truc da duoc nguoi dung duyet).
 const SESSION_SNAPSHOT_PREFIX = 'uploadV2Session:';
@@ -74,29 +44,29 @@ interface SessionSnapshot {
     sessionId: string;
 }
 
-const snapshotKeyFor = (file: File): string =>
-    `${SESSION_SNAPSHOT_PREFIX}${file.name}:${file.size}:${file.lastModified}`;
+const snapshotKeyFor = (file: File, projectId: string, folderId: string): string =>
+    `${SESSION_SNAPSHOT_PREFIX}${projectId}:${folderId}:${file.name}:${file.size}:${file.lastModified}`;
 
-const persistSessionSnapshot = (file: File, snapshot: SessionSnapshot): void => {
+const persistSessionSnapshot = (key: string, snapshot: SessionSnapshot): void => {
     try {
-        localStorage.setItem(snapshotKeyFor(file), JSON.stringify(snapshot));
+        localStorage.setItem(key, JSON.stringify(snapshot));
     } catch {
         // localStorage khong kha dung (private mode, quota) - khong chan upload
     }
 };
 
-const readSessionSnapshot = (file: File): SessionSnapshot | null => {
+const readSessionSnapshot = (key: string): SessionSnapshot | null => {
     try {
-        const raw = localStorage.getItem(snapshotKeyFor(file));
+        const raw = localStorage.getItem(key);
         return raw ? (JSON.parse(raw) as SessionSnapshot) : null;
     } catch {
         return null;
     }
 };
 
-export const clearSessionSnapshot = (file: File): void => {
+export const clearSessionSnapshot = (key: string): void => {
     try {
-        localStorage.removeItem(snapshotKeyFor(file));
+        localStorage.removeItem(key);
     } catch {
         // ignore
     }
@@ -104,19 +74,25 @@ export const clearSessionSnapshot = (file: File): void => {
 
 // Kiem tra file nay co session dang do (INITIATED/UPLOADING) tu lan truoc khong. Goi TRUOC
 // createAssetUploadSession - neu tra ve khac null thi dung thang session nay, khong goi E1 nua.
-export const findResumableSession = async (file: File): Promise<AssetUploadSession | null> => {
-    const snapshot = readSessionSnapshot(file);
+export const findResumableSession = async (
+    file: File,
+    projectId: string,
+    folderId: string
+): Promise<AssetUploadSession | null> => {
+    const snapshotKey = snapshotKeyFor(file, projectId, folderId);
+    const snapshot = readSessionSnapshot(snapshotKey);
     if (!snapshot) return null;
 
     try {
         const status = await fileApiResource.getUploadSessionStatus(snapshot.sessionId);
 
         if (status.status !== UploadSessionStatus.INITIATED && status.status !== UploadSessionStatus.UPLOADING) {
-            clearSessionSnapshot(file);
+            clearSessionSnapshot(snapshotKey);
             return null;
         }
 
         return {
+            snapshotKey,
             assetId: snapshot.assetId,
             objectName: snapshot.objectName,
             sessionId: snapshot.sessionId,
@@ -132,7 +108,7 @@ export const findResumableSession = async (file: File): Promise<AssetUploadSessi
         };
     } catch {
         // session cu khong con dung duoc (het han/khong ton tai) - don snapshot, dung session moi
-        clearSessionSnapshot(file);
+        clearSessionSnapshot(snapshotKey);
         return null;
     }
 };
@@ -146,67 +122,38 @@ const normalizeFolderMappings = (response?: FolderTreeCreateResponseDTO): Folder
     return [...created, ...existing];
 };
 
-export const createFolderTree = async (input: CreateFolderTreeInput): Promise<CreateFolderTreeResult> => {
+/** Tao (hoac dung lai) cay folder, tra ve map duong dan -> folderId. */
+export const createFolderTree = async (
+    projectId: string,
+    parentFolderId: string | undefined,
+    folderPaths: string[]
+): Promise<Map<string, string>> => {
+    const folders = folderPaths.map((path) => {
+        const segments = path.split('/');
+        return {
+            clientFolderKey: path,
+            folderName: segments[segments.length - 1],
+            relativeFolderPath: path,
+            parentRelativeFolderPath: segments.length > 1 ? segments.slice(0, -1).join('/') : undefined,
+            level: segments.length,
+        };
+    });
     const response = await FolderControllerService.createTree({
-        body: {
-            projectId: input.projectId,
-            parentFolderId: input.parentFolderId,
-            rootFolderName: input.rootFolderName,
-            folders: input.folderNodes,
-        },
+        // backend chi can rootFolderName la mot folder trong danh sach, cac goc khac van duoc tao
+        body: {projectId, parentFolderId, rootFolderName: folders.find((f) => f.level === 1)!.folderName, folders},
     });
 
     if (!response?.isSuccessful) {
         throw new Error(response?.message || i18n.t('message:folderUploadService.createFolderTreeFailed'));
     }
 
-    const data = response.data;
-    const folderMappings = normalizeFolderMappings(data);
     const folderPathToId = new Map<string, string>();
-
-    for (const mapping of folderMappings) {
+    for (const mapping of normalizeFolderMappings(response.data)) {
         if (mapping.relativeFolderPath && mapping.folderId) {
             folderPathToId.set(mapping.relativeFolderPath, mapping.folderId);
         }
     }
-
-    return {
-        folderPathToId,
-        folderMappings,
-        sessionId: data?.folderUploadSessionId,
-        rootFolderId: data?.rootFolderId,
-    };
-};
-
-export const buildUploadQueue = (
-    fileItems: FolderFileItem[],
-    folderPathToId: Map<string, string>
-): BuildUploadQueueResult => {
-    const errors: string[] = [];
-    const queue: UploadQueueItem[] = [];
-
-    for (const item of fileItems) {
-        const folderId = folderPathToId.get(item.folderRelativePath);
-        if (!folderId) {
-            errors.push(`Missing folderId for ${item.relativePath}`);
-            continue;
-        }
-
-        queue.push({
-            ...item,
-            folderId,
-            status: 'PENDING',
-        });
-    }
-
-    queue.sort((a, b) => {
-        if (a.depth !== b.depth) return a.depth - b.depth;
-        const folderCompare = a.folderRelativePath.localeCompare(b.folderRelativePath);
-        if (folderCompare !== 0) return folderCompare;
-        return a.fileName.localeCompare(b.fileName);
-    });
-
-    return {queue, errors};
+    return folderPathToId;
 };
 
 const normalizeUrlMap = (urls?: object): Map<number, string> => {
@@ -264,6 +211,7 @@ export const createAssetUploadSession = async (
     }
 
     const session: AssetUploadSession = {
+        snapshotKey: snapshotKeyFor(file, input.projectId, input.folderId),
         assetId,
         objectName,
         sessionId: upload.sessionId,
@@ -277,7 +225,7 @@ export const createAssetUploadSession = async (
         hardExpiresAt: upload.hardExpiresAt ? new Date(upload.hardExpiresAt) : new Date(),
     };
 
-    persistSessionSnapshot(file, {assetId, objectName, sessionId: session.sessionId});
+    persistSessionSnapshot(session.snapshotKey, {assetId, objectName, sessionId: session.sessionId});
 
     return session;
 };

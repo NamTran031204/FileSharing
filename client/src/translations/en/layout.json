@@ -57,6 +57,7 @@
     }
   },
   "folderAssetPage": {
+    "newFolder": "New folder",
     "daSaoChepLinkFolder": "Folder link copied",
     "trinhDuyetChanClipboardHay": "The browser blocked the clipboard, please copy it manually from the address bar",
     "dichTenFileVaBinh": "Translate file names and comments — API not connected yet",

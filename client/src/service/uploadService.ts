@@ -589,12 +589,14 @@ export class UploadService {
             const chunk = file.slice(offset, offset + chunkSize);
 
             await this.semaphore!.acquire();
+            if (this.userCancelled) break;
 
             promises.push(this.uploadPartInThread(file, chunk, chunkSize, partNumber, urlManager, onProgress));
         }
 
         this.uploadPromises.push(...promises);
         await Promise.all(promises);
+        if (this.userCancelled) throw new DOMException('Upload cancelled', 'AbortError');
         this.completedParts.sort((a, b) => a.partNumber - b.partNumber);
     }
 
@@ -684,7 +686,7 @@ export class UploadService {
 
             const resource = await this.completeSessionWithRetry(file, sessionId, partSize, urlManager, onProgress);
 
-            clearSessionSnapshot(file);
+            clearSessionSnapshot(session.snapshotKey);
             return resource.objectName || session.objectName;
         } catch (error) {
             const isUserCancelled = this.userCancelled || (error instanceof Error &&
@@ -697,7 +699,7 @@ export class UploadService {
                 } catch (abortError) {
                     console.error('khong the huy upload session:', abortError);
                 }
-                clearSessionSnapshot(file);
+                clearSessionSnapshot(session.snapshotKey);
             } else {
                 // loi khac (mang, checksum sau khi het retry...): GIU session de nguoi dung resume sau
                 console.error('upload that bai, session con giu de resume:', error);
@@ -718,8 +720,8 @@ export class UploadService {
     cancelUpload(): void {
         this.userCancelled = true;
         if (this.abortController) {
+            // không gán null ở đây: request gửi sau đó sẽ mất signal; finally của upload tự dọn
             this.abortController.abort();
-            this.abortController = null;
         }
     }
 }
